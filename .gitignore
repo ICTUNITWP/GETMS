@@ -1,0 +1,78 @@
+/vendor/
+.env
+/storage/logs/*
+/storage/framework/sessions/*
+# Composer dependencies
+/vendor/
+
+# Node.js dependencies
+/node_modules/
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+
+# Laravel generated cache
+/bootstrap/cache/*
+!/bootstrap/cache/.gitignore
+
+# Laravel logs
+/storage/logs/*
+!/storage/logs/.gitignore
+
+# Laravel sessions
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+
+# Laravel cache
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitignore
+
+# Compiled Blade views
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
+
+# Private files and encryption keys
+/storage/*.key
+/storage/app/private/*
+/storage/app/public/*
+
+# Generated frontend assets
+/public/build/
+/public/hot
+/public/storage
+
+# Testing files
+/.phpunit.cache/
+.phpunit.result.cache
+/coverage/
+
+# IDE and editor settings
+/.idea/
+/.vscode/
+/.fleet/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Database backups
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite3
+
+# Compressed files
+*.zip
+*.rar
+*.7z
+
+# Temporary files
+*.log
+*.tmp
+*.bak
+
+# Authentication credentials
+auth.json
