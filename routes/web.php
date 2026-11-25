@@ -10,3 +10,4 @@ Route::post('/logout',function(Request $r){$r->session()->invalidate();$r->sessi
 Route::get('/',function(Request $r){$u=DB::table('users')->find($r->session()->get('uid'));if(!$u||!$u->active)return redirect('/login');if($u->role==='office_coordinator'&&!DB::table('offices')->where('id',$u->office_id)->where('active',true)->exists())abort(403);return view('dashboard',['user'=>$u]);});
 
 require __DIR__.'/management.php';
+require __DIR__.'/candidates.php';
