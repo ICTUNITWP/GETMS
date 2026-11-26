@@ -58,9 +58,19 @@ Route::get('/candidates/register', function (Request $request) {
         ->orderBy('year')
         ->get();
 
-    $courses = DB::table('courses')
-        ->where('active', true)
-        ->orderBy('name')
+    $courses = DB::table('course_offerings as co')
+        ->join('courses as c', 'c.id', '=', 'co.course_id')
+        ->join('training_years as ty', 'ty.id', '=', 'co.training_year_id')
+        ->where('c.active', true)
+        ->where('ty.registration_open', true)
+        ->where('ty.year', '>=', now('Asia/Colombo')->year)
+        ->select(
+            'c.id',
+            'c.code',
+            'c.name',
+            'co.training_year_id'
+        )
+        ->orderBy('c.name')
         ->get();
 
     return view('candidates.register', compact(
@@ -221,6 +231,7 @@ Route::post('/candidates/register', function (Request $request) {
                 $offering = DB::table('course_offerings')
                     ->where('course_id', $course->id)
                     ->where('training_year_id', $year->id)
+                    ->lockForUpdate()
                     ->first();
 
                 if (!$offering) {

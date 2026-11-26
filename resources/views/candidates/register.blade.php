@@ -37,7 +37,9 @@
 
                 <label>Training Year *</label>
 
-                <select name="training_year_id" required>
+                    <select name="training_year_id"
+                            id="training-year"
+                            required>                
 
                     <option value="">Select Training Year</option>
 
@@ -147,11 +149,14 @@
 
         @forelse($courses as $course)
 
-            <div class="course-item">
+            <div class="course-item"
+                data-year="{{ $course->training_year_id }}"
+                style="display:none">
 
                 <label>
 
                     <input type="checkbox"
+                           class="course-checkbox"
                            name="courses[]"
                            value="{{ $course->id }}"
                            @checked(in_array(
@@ -204,5 +209,46 @@
     </div>
 
 </form>
+
+<script>
+
+    const yearSelect = document.getElementById('training-year');
+
+    function filterCourses(clearHiddenSelections = false) {
+
+        const selectedYear = yearSelect.value;
+
+        document.querySelectorAll('.course-item')
+            .forEach(function (item) {
+
+                const checkbox = item.querySelector(
+                    '.course-checkbox'
+                );
+
+                const visible =
+                    item.dataset.year === selectedYear;
+
+                item.style.display = visible
+                    ? 'block'
+                    : 'none';
+
+                checkbox.disabled = !visible;
+
+                if (!visible && clearHiddenSelections) {
+
+                    checkbox.checked = false;
+                }
+            });
+    }
+
+    yearSelect.addEventListener('change', function () {
+
+        filterCourses(true);
+
+    });
+
+    filterCourses();
+
+</script>
 
 @endsection

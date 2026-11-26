@@ -11,3 +11,4 @@ Route::get('/',function(Request $r){$u=DB::table('users')->find($r->session()->g
 
 require __DIR__.'/management.php';
 require __DIR__.'/candidates.php';
+require __DIR__.'/scheduling.php';
