@@ -1,0 +1,392 @@
+
+@extends('scheduling.layout')
+
+@section('title', 'Candidate Details')
+
+@section('content')
+
+<style>
+
+    .details-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+    }
+
+    .detail-item {
+        padding-bottom: 14px;
+        border-bottom: 1px solid #E2E8F0;
+    }
+
+    .detail-label {
+        display: block;
+        color: #64748B;
+        font-size: 13px;
+        margin-bottom: 8px;
+    }
+
+    .detail-value {
+        font-size: 15px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .course-status {
+        display: inline-block;
+        padding: 6px 12px;
+        border-radius: 5px;
+        font-size: 13px;
+        background: #F1F5F9;
+        color: #475569;
+    }
+
+    .status-pending_enrollment,
+    .status-pool {
+        background: #FEF3C7;
+        color: #92400E;
+    }
+
+    .status-enrolled {
+        background: #DBEAFE;
+        color: #1D4ED8;
+    }
+
+    .status-completed {
+        background: #DCFCE7;
+        color: #166534;
+    }
+
+    .status-absent,
+    .status-cancelled {
+        background: #FEE2E2;
+        color: #991B1B;
+    }
+
+    @media (max-width: 900px) {
+
+        .details-grid {
+            grid-template-columns: 1fr;
+        }
+
+    }
+
+</style>
+
+<a href="{{ route('applications.index') }}"
+   class="btn btn-secondary">
+
+    Back to Applications
+
+</a>
+
+<h1>Candidate Details</h1>
+
+<p class="muted">
+
+    Application ID: {{ $candidate->id }}
+
+</p>
+
+<div class="card">
+
+    <h2>Personal and Employment Information</h2>
+
+    <div class="details-grid">
+
+        <div class="detail-item">
+
+            <span class="detail-label">Full Name</span>
+
+            <span class="detail-value">
+                {{ $candidate->name }}
+            </span>
+
+        </div>
+
+        <div class="detail-item">
+
+            <span class="detail-label">NIC Number</span>
+
+            <span class="detail-value">
+                {{ $candidate->nic }}
+            </span>
+
+        </div>
+
+        <div class="detail-item">
+
+            <span class="detail-label">Designation</span>
+
+            <span class="detail-value">
+                {{ $candidate->designation }}
+            </span>
+
+        </div>
+
+        <div class="detail-item">
+
+            <span class="detail-label">Department</span>
+
+            <span class="detail-value">
+                {{ $candidate->department ?? 'Not provided' }}
+            </span>
+
+        </div>
+
+        <div class="detail-item">
+
+            <span class="detail-label">Contact Number</span>
+
+            <span class="detail-value">
+                {{ $candidate->contact_number ?? 'Not provided' }}
+            </span>
+
+        </div>
+
+        <div class="detail-item">
+
+            <span class="detail-label">Email</span>
+
+            <span class="detail-value">
+                {{ $candidate->email ?? 'Not provided' }}
+            </span>
+
+        </div>
+
+        <div class="detail-item">
+
+            <span class="detail-label">Office</span>
+
+            <span class="detail-value">
+
+                {{ $candidate->office_code }} -
+                {{ $candidate->office_name }}
+
+            </span>
+
+        </div>
+
+        <div class="detail-item">
+
+            <span class="detail-label">Training Year</span>
+
+            <span class="detail-value">
+                {{ $candidate->year }}
+            </span>
+
+        </div>
+
+        <div class="detail-item">
+
+            <span class="detail-label">Registration Status</span>
+
+            <span class="detail-value">
+
+                {{ ucfirst($candidate->status) }}
+
+            </span>
+
+        </div>
+
+    </div>
+
+</div>
+
+<div class="card">
+
+    <h2>Application Information</h2>
+
+    <div class="details-grid">
+
+        <div class="detail-item">
+
+            <span class="detail-label">Registered By</span>
+
+            <span class="detail-value">
+
+                {{ $candidate->registered_by_name }}
+
+            </span>
+
+        </div>
+
+        <div class="detail-item">
+
+            <span class="detail-label">Registration Date</span>
+
+            <span class="detail-value">
+
+                {{ \Carbon\Carbon::parse($candidate->created_at)->format('Y-m-d H:i') }}
+
+            </span>
+
+        </div>
+
+        <div class="detail-item">
+
+            <span class="detail-label">Offline Approval</span>
+
+            <span class="detail-value">
+
+                {{ $candidate->offline_approval_confirmed
+                    ? 'Confirmed'
+                    : 'Not Confirmed' }}
+
+            </span>
+
+        </div>
+
+    </div>
+
+</div>
+
+<div class="card">
+
+    <h2>Requested Courses ({{ $courses->count() }})</h2>
+
+    <p class="muted">
+
+        Requested courses cannot be modified after submission.
+
+    </p>
+
+    <div class="table-wrapper">
+
+        <table>
+
+            <thead>
+
+                <tr>
+                    <th>No.</th>
+                    <th>Course Code</th>
+                    <th>Course Name</th>
+                    <th>Status</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                @forelse($courses as $course)
+
+                    <tr>
+
+                        <td>{{ $loop->iteration }}</td>
+
+                        <td>{{ $course->course_code }}</td>
+
+                        <td>{{ $course->course_name }}</td>
+
+                        <td>
+
+                            <span class="course-status status-{{ $course->status }}">
+
+                                {{ ucwords(str_replace('_', ' ', $course->status)) }}
+
+                            </span>
+
+                        </td>
+
+                    </tr>
+
+                @empty
+
+                    <tr>
+
+                        <td colspan="4">
+
+                            No requested courses found.
+
+                        </td>
+
+                    </tr>
+
+                @endforelse
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<div class="card">
+
+    <h2>Training and Enrollment History</h2>
+
+    <p class="muted">
+
+        Enrollment records across all training years.
+
+    </p>
+
+    <div class="table-wrapper">
+
+        <table>
+
+            <thead>
+
+                <tr>
+                    <th>Year</th>
+                    <th>Course</th>
+                    <th>Schedule</th>
+                    <th>Start Date</th>
+                    <th>End Date</th>
+                    <th>Status</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                @forelse($history as $record)
+
+                    <tr>
+
+                        <td>{{ $record->year }}</td>
+
+                        <td>{{ $record->course_name }}</td>
+
+                        <td>{{ $record->schedule_code }}</td>
+
+                        <td>{{ $record->start_date }}</td>
+
+                        <td>{{ $record->end_date }}</td>
+
+                        <td>
+
+                            <span class="course-status status-{{ $record->status }}">
+
+                                {{ ucwords(str_replace('_', ' ', $record->status)) }}
+
+                            </span>
+
+                        </td>
+
+                    </tr>
+
+                @empty
+
+                    <tr>
+
+                        <td colspan="6"
+                            style="text-align:center; padding:25px;">
+
+                            No enrollment history available.
+
+                        </td>
+
+                    </tr>
+
+                @endforelse
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+@endsection

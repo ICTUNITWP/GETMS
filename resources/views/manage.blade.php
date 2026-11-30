@@ -23,6 +23,10 @@
                             Course Schedules
                         </a>
 
+                        <a href="{{ route('applications.index') }}">
+                            Candidate Applications
+                        </a>
+
                     @endif
 
                     <form method="POST" action="/logout">

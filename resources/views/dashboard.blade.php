@@ -124,6 +124,10 @@
                 Course Schedules
             </a>
 
+            <a href="{{ route('applications.index') }}">
+                Candidate Applications
+            </a>
+
         @endif
 
         @if($user->role === 'office_coordinator')

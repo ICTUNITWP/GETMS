@@ -215,6 +215,13 @@
 
     </a>
 
+    <a href="{{ route('applications.index') }}"
+    class="{{ request()->routeIs('applications.*') ? 'active' : '' }}">
+
+        Candidate Applications
+
+    </a>
+
     <form method="POST" action="/logout">
 
         @csrf
