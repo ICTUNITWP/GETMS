@@ -75,7 +75,7 @@ return new class extends Migration
                 ->constrained();
 
             $t->foreignId('resource_person_id')
-                ->constrained();
+                ->constrained('resource_persons');
 
             $t->unique(
                 ['course_schedule_id', 'resource_person_id'],

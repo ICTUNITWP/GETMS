@@ -113,7 +113,7 @@
 
                 <input type="date"
                        name="start_date"
-                       min="{{ now('Asia/Colombo')->toDateString() }}"
+                       min="{{ now('Asia/Colombo')->addDay()->toDateString() }}"
                        value="{{ old(
                            'start_date',
                            $schedule->start_date ?? ''
@@ -128,7 +128,7 @@
 
                 <input type="date"
                        name="end_date"
-                       min="{{ now('Asia/Colombo')->toDateString() }}"
+                       min="{{ now('Asia/Colombo')->addDay()->toDateString() }}"
                        value="{{ old(
                            'end_date',
                            $schedule->end_date ?? ''

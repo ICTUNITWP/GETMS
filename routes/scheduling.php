@@ -291,11 +291,11 @@ function getmsValidateSchedule(Request $request, $id = null)
 
     $today = now('Asia/Colombo')->toDateString();
 
-    if ($data['start_date'] < $today) {
+    if ($data['start_date'] <= $today) {
 
         throw ValidationException::withMessages([
             'start_date' =>
-                'The start date cannot be in the past.'
+                'The start date must be after today.'
         ]);
     }
 
