@@ -13,3 +13,4 @@ require __DIR__.'/management.php';
 require __DIR__.'/candidates.php';
 require __DIR__.'/scheduling.php';
 require __DIR__.'/applications.php';
+require __DIR__.'/enrollment.php';

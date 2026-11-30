@@ -27,6 +27,10 @@
                             Candidate Applications
                         </a>
 
+                        <a href="{{ route('enrollment.index') }}">
+                            Course Enrollment
+                        </a>
+
                     @endif
 
                     <form method="POST" action="/logout">

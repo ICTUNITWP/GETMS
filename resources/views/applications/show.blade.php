@@ -81,6 +81,24 @@
 
 <h1>Candidate Details</h1>
 
+@if(
+    $candidate->status === 'registered' &&
+    $candidate->year >= now('Asia/Colombo')->year
+)
+
+    <div style="margin-bottom:20px;">
+
+        <a class="btn"
+           href="{{ route('enrollment.show', $candidate->id) }}">
+
+            Manage Enrollment
+
+        </a>
+
+    </div>
+
+@endif
+
 <p class="muted">
 
     Application ID: {{ $candidate->id }}

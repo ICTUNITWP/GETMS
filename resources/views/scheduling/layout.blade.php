@@ -222,6 +222,13 @@
 
     </a>
 
+    <a href="{{ route('enrollment.index') }}"
+    class="{{ request()->routeIs('enrollment.*') ? 'active' : '' }}">
+
+        Course Enrollment
+
+    </a>
+
     <form method="POST" action="/logout">
 
         @csrf

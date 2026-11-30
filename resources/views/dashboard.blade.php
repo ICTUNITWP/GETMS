@@ -128,6 +128,10 @@
                 Candidate Applications
             </a>
 
+            <a href="{{ route('enrollment.index') }}">
+                Course Enrollment
+            </a>
+
         @endif
 
         @if($user->role === 'office_coordinator')
