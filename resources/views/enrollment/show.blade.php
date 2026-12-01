@@ -293,6 +293,136 @@
 
                 </div>
 
+
+                @if(
+                    $candidate->status === 'registered' &&
+                    $course->status === 'enrolled'
+                )
+
+                    @php
+
+                        $today = now('Asia/Colombo')->toDateString();
+
+                        $beforeStart =
+                            $today < $activeEnrollment->start_date;
+
+                    @endphp
+
+                    <div style="
+                        border-top:1px solid #E2E8F0;
+                        margin-top:20px;
+                        padding-top:20px;
+                    ">
+
+                        <h4>Enrollment Actions</h4>
+
+                        <form method="POST"
+                            action="{{ route('enrollment.status', $candidate->id) }}"
+                            onsubmit="return confirm('Confirm this enrollment status change?');">
+
+                            @csrf
+
+                            <input type="hidden"
+                                name="enrollment_id"
+                                value="{{ $activeEnrollment->id }}">
+
+                            <div>
+
+                                <label>Select Action</label>
+
+                                <select name="action" required>
+
+                                    <option value="">
+                                        Select an action
+                                    </option>
+
+                                    @if($canEnroll)
+
+                                        <option value="pool">
+                                            Move to Pool
+                                        </option>
+
+                                    @endif
+
+                                    @if(!$beforeStart)
+
+                                        <option value="absent">
+                                            Mark as Absent
+                                        </option>
+
+                                    @endif
+
+                                    @if($beforeStart && $canEnroll)
+
+                                        <option value="correction">
+                                            Correct Enrollment
+                                        </option>
+
+                                    @endif
+
+                                </select>
+
+                            </div>
+
+                            <div style="margin-top:15px;">
+
+                                <label>Reason (Required)</label>
+
+                                <textarea name="reason"
+                                        rows="3"
+                                        maxlength="2000"
+                                        required
+                                        placeholder="Enter reason for this action"></textarea>
+
+                            </div>
+
+                            <div style="margin-top:15px;">
+
+                                <button type="submit">
+
+                                    Confirm Action
+
+                                </button>
+
+                            </div>
+
+                        </form>
+
+                        <div style="
+                            background:#F6F9FB;
+                            padding:12px;
+                            border-radius:6px;
+                            margin-top:15px;
+                            font-size:13px;
+                        ">
+
+                            <strong>Important:</strong>
+
+                            <ul>
+
+                                <li>
+                                    Pool candidates can be enrolled into
+                                    another eligible schedule.
+                                </li>
+
+                                <li>
+                                    Absent candidates cannot re-enroll
+                                    for this course during the same year.
+                                </li>
+
+                                <li>
+                                    Enrollment corrections are allowed
+                                    only before the course starts.
+                                </li>
+
+                            </ul>
+
+                        </div>
+
+                    </div>
+
+                @endif
+
             @elseif(
                 $canEnroll &&
                 !$finalEnrollment &&

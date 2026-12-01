@@ -582,3 +582,254 @@ Route::post('/course-enrollment/{id}/enroll', function (
         ->with('message', 'Candidate enrolled successfully.');
 
 })->whereNumber('id')->name('enrollment.store');
+
+
+/*
+|--------------------------------------------------------------------------
+| Enrollment Status Change Helper
+|--------------------------------------------------------------------------
+*/
+
+function getmsChangeEnrollmentStatus(
+    $enrollment,
+    $newStatus,
+    $reason,
+    $user
+) {
+    abort_unless(
+        $enrollment->status === 'enrolled',
+        422,
+        'Only active enrollments can be changed.'
+    );
+
+    abort_unless(
+        in_array($newStatus, ['pool', 'absent'], true),
+        422
+    );
+
+    $now = now();
+
+    DB::table('course_enrollments')
+        ->where('id', $enrollment->id)
+        ->update([
+            'status' => $newStatus,
+            'status_reason' => $reason,
+            'status_changed_by' => $user->id,
+            'status_changed_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+    DB::table('candidate_course_requests')
+        ->where('id', $enrollment->candidate_course_request_id)
+        ->update([
+            'status' => $newStatus,
+            'updated_at' => $now,
+        ]);
+
+    DB::table('enrollment_status_histories')
+        ->insert([
+            'course_enrollment_id' => $enrollment->id,
+            'previous_status' => $enrollment->status,
+            'new_status' => $newStatus,
+            'reason' => $reason,
+            'changed_by' => $user->id,
+            'changed_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+    DB::table('management_audits')
+        ->insert([
+            'actor_id' => $user->id,
+            'action' => 'enrollment_' . $newStatus,
+            'entity' => 'course_enrollments',
+            'entity_id' => $enrollment->id,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Move to Pool / Mark Absent / Enrollment Correction
+|--------------------------------------------------------------------------
+*/
+
+Route::post(
+    '/course-enrollment/{id}/status',
+    function (Request $request, $id) {
+
+        $user = getmsEnrollmentActor($request);
+
+        $data = $request->validate([
+            'enrollment_id' =>
+                'required|integer|exists:course_enrollments,id',
+
+            'action' =>
+                'required|in:pool,absent,correction',
+
+            'reason' =>
+                'required|string|max:2000',
+        ]);
+
+        DB::transaction(function () use ($data, $id, $user) {
+
+            $initialEnrollment = DB::table('course_enrollments')
+                ->find($data['enrollment_id']);
+
+            abort_unless($initialEnrollment, 404);
+
+            /*
+             * Lock schedule first, matching the existing
+             * enrollment and cancellation lock order.
+             */
+
+            $schedule = DB::table('course_schedules')
+                ->where('id', $initialEnrollment->course_schedule_id)
+                ->lockForUpdate()
+                ->first();
+
+            abort_unless($schedule, 404);
+
+            $registration = DB::table('candidate_registrations')
+                ->where('id', $id)
+                ->lockForUpdate()
+                ->first();
+
+            abort_unless($registration, 404);
+
+            abort_unless(
+                $registration->status === 'registered',
+                422,
+                'Registration is not active.'
+            );
+
+            $courseRequest = DB::table('candidate_course_requests')
+                ->where(
+                    'id',
+                    $initialEnrollment->candidate_course_request_id
+                )
+                ->where('registration_id', $registration->id)
+                ->lockForUpdate()
+                ->first();
+
+            abort_unless($courseRequest, 404);
+
+            $enrollment = DB::table('course_enrollments')
+                ->where('id', $data['enrollment_id'])
+                ->lockForUpdate()
+                ->first();
+
+            abort_unless($enrollment, 404);
+
+            abort_unless(
+                $enrollment->status === 'enrolled' &&
+                $courseRequest->status === 'enrolled' &&
+                (int) $enrollment->course_schedule_id ===
+                    (int) $schedule->id,
+                422,
+                'Enrollment is no longer active.'
+            );
+
+            abort_unless(
+                $schedule->status === 'scheduled',
+                422,
+                'Schedule is not active.'
+            );
+
+            $today = now('Asia/Colombo')->toDateString();
+
+            $trainingYear = DB::table('training_years')
+                ->find($registration->training_year_id);
+
+            /*
+             * Absent can only be recorded on or after
+             * the first training date.
+             */
+
+            if ($data['action'] === 'absent') {
+
+                if ($today < $schedule->start_date) {
+
+                    throw ValidationException::withMessages([
+                        'action' =>
+                            'Cannot mark absent before the training date.'
+                    ]);
+                }
+            }
+
+            /*
+             * Pool and correction must remain within
+             * the candidate's eligible training year.
+             */
+
+            if (in_array(
+                $data['action'],
+                ['pool', 'correction'],
+                true
+            )) {
+
+                if (
+                    !$trainingYear ||
+                    $trainingYear->year < now('Asia/Colombo')->year
+                ) {
+
+                    throw ValidationException::withMessages([
+                        'action' =>
+                            'The training year has expired.'
+                    ]);
+                }
+            }
+
+            /*
+             * Enrollment correction is allowed only
+             * before the original course starts.
+             */
+
+            if ($data['action'] === 'correction') {
+
+                if ($today >= $schedule->start_date) {
+
+                    throw ValidationException::withMessages([
+                        'action' =>
+                            'Enrollment cannot be corrected after the course starts.'
+                    ]);
+                }
+            }
+
+            $newStatus = $data['action'] === 'absent'
+                ? 'absent'
+                : 'pool';
+
+            $reason = $data['action'] === 'correction'
+                ? 'Enrollment correction: ' . $data['reason']
+                : $data['reason'];
+
+            getmsChangeEnrollmentStatus(
+                $enrollment,
+                $newStatus,
+                $reason,
+                $user
+            );
+
+        }, 3);
+
+        $message = match ($data['action']) {
+
+            'pool' =>
+                'Candidate moved to Pool successfully.',
+
+            'absent' =>
+                'Candidate marked as Absent successfully.',
+
+            'correction' =>
+                'Previous enrollment released. Select a new schedule to complete the correction.',
+        };
+
+        return redirect()
+            ->route('enrollment.show', $id)
+            ->with('message', $message);
+
+    }
+)->whereNumber('id')->name('enrollment.status');

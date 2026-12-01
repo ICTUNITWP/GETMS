@@ -596,7 +596,11 @@ Route::put('/course-schedules/{id}', function (Request $request, $id) {
 |--------------------------------------------------------------------------
 */
 
-Route::post('/course-schedules/{id}/cancel', function (Request $request, $id) {
+
+Route::post('/course-schedules/{id}/cancel', function (
+    Request $request,
+    $id
+) {
 
     $user = getmsSchedulingActor($request);
 
@@ -604,43 +608,124 @@ Route::post('/course-schedules/{id}/cancel', function (Request $request, $id) {
         'reason' => 'required|string|max:2000',
     ]);
 
-    DB::transaction(function () use ($id, $data, $user) {
+    $affectedCount = DB::transaction(
+        function () use ($id, $data, $user) {
 
-        $schedule = DB::table('course_schedules')
-            ->where('id', $id)
-            ->lockForUpdate()
-            ->first();
+            $schedule = DB::table('course_schedules')
+                ->where('id', $id)
+                ->lockForUpdate()
+                ->first();
 
-        abort_unless($schedule, 404);
+            abort_unless($schedule, 404);
 
-        abort_unless(
-            $schedule->status === 'scheduled' &&
-            $schedule->start_date > now('Asia/Colombo')->toDateString(),
-            403
-        );
+            abort_unless(
+                $schedule->status === 'scheduled' &&
+                $schedule->start_date >
+                    now('Asia/Colombo')->toDateString(),
+                403
+            );
 
-        DB::table('course_schedules')
-            ->where('id', $id)
-            ->update([
-                'status' => 'cancelled',
-                'cancellation_reason' => $data['reason'],
-                'cancelled_by' => $user->id,
-                'cancelled_at' => now(),
-                'updated_at' => now(),
-            ]);
+            /*
+             * Find all active enrollments belonging
+             * to this schedule.
+             */
 
-        getmsScheduleAudit(
-            $user,
-            'cancel',
-            'course_schedule',
-            $id
-        );
+            $enrollments = DB::table('course_enrollments')
+                ->where('course_schedule_id', $id)
+                ->where('status', 'enrolled')
+                ->orderBy('id')
+                ->get();
 
-    }, 3);
+            $affectedCount = 0;
+
+            foreach ($enrollments as $record) {
+
+                $requestRecord = DB::table(
+                    'candidate_course_requests'
+                )->find(
+                    $record->candidate_course_request_id
+                );
+
+                abort_unless($requestRecord, 422);
+
+                $registration = DB::table(
+                    'candidate_registrations'
+                )
+                    ->where('id', $requestRecord->registration_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                abort_unless(
+                    $registration &&
+                    $registration->status === 'registered',
+                    422,
+                    'Invalid candidate registration.'
+                );
+
+                $courseRequest = DB::table(
+                    'candidate_course_requests'
+                )
+                    ->where('id', $requestRecord->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                $enrollment = DB::table('course_enrollments')
+                    ->where('id', $record->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                abort_unless(
+                    $courseRequest &&
+                    $courseRequest->status === 'enrolled' &&
+                    $enrollment &&
+                    $enrollment->status === 'enrolled',
+                    422,
+                    'Inconsistent enrollment status.'
+                );
+
+                getmsChangeEnrollmentStatus(
+                    $enrollment,
+                    'pool',
+                    'Schedule cancelled: ' . $data['reason'],
+                    $user
+                );
+
+                $affectedCount++;
+            }
+
+            /*
+             * Cancel the schedule after moving all
+             * active enrollments to Pool.
+             */
+
+            DB::table('course_schedules')
+                ->where('id', $id)
+                ->update([
+                    'status' => 'cancelled',
+                    'cancellation_reason' => $data['reason'],
+                    'cancelled_by' => $user->id,
+                    'cancelled_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+            getmsScheduleAudit(
+                $user,
+                'cancel',
+                'course_schedule',
+                $id
+            );
+
+            return $affectedCount;
+
+        },
+        3
+    );
 
     return back()->with(
         'message',
-        'Course schedule cancelled successfully.'
+        'Course schedule cancelled successfully. ' .
+        $affectedCount .
+        ' candidate enrollment(s) moved to Pool.'
     );
 
 })->name('schedules.cancel');
