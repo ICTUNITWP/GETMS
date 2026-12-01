@@ -635,9 +635,108 @@ function getmsChangeEnrollmentStatus(
     );
 
     abort_unless(
-        in_array($newStatus, ['pool', 'absent'], true),
+        in_array(
+            $newStatus,
+            ['pool', 'absent', 'completed'],
+            true
+        ),
         422
     );
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Enrollment Transition Integrity
+    |--------------------------------------------------------------------------
+    */
+
+    abort_unless(
+        DB::transactionLevel() > 0,
+        500,
+        'Enrollment status changes require a database transaction.'
+    );
+
+    $currentEnrollment = DB::table('course_enrollments')
+        ->where('id', $enrollment->id)
+        ->lockForUpdate()
+        ->first();
+
+    abort_unless(
+        $currentEnrollment &&
+        $currentEnrollment->status === 'enrolled',
+        422,
+        'Enrollment is no longer active.'
+    );
+
+    $courseRequest = DB::table('candidate_course_requests')
+        ->where(
+            'id',
+            $currentEnrollment->candidate_course_request_id
+        )
+        ->lockForUpdate()
+        ->first();
+
+    abort_unless(
+        $courseRequest &&
+        $courseRequest->status === 'enrolled',
+        422,
+        'Course request status is inconsistent.'
+    );
+
+    /*
+    * Absent enrollment status requires a finalized
+    * first-day absent attendance record.
+    */
+
+    if ($newStatus === 'absent') {
+
+        $firstDayAbsence =
+            DB::table('attendance_records as ar')
+                ->join(
+                    'attendance_sessions as ats',
+                    'ats.id',
+                    '=',
+                    'ar.attendance_session_id'
+                )
+                ->join(
+                    'course_schedule_days as d',
+                    'd.id',
+                    '=',
+                    'ats.course_schedule_day_id'
+                )
+                ->where(
+                    'ar.course_enrollment_id',
+                    $currentEnrollment->id
+                )
+                ->where(
+                    'd.course_schedule_id',
+                    $currentEnrollment->course_schedule_id
+                )
+                ->where('d.day_number', 1)
+                ->where('ar.status', 'absent')
+                ->exists();
+
+        abort_unless(
+            $firstDayAbsence,
+            422,
+            'Absent enrollment status requires first-day absent attendance.'
+        );
+    }
+
+    /*
+    * Completed status requires complete
+    * individual attendance history.
+    */
+
+    if ($newStatus === 'completed') {
+
+        getmsValidateCompletionAttendance(
+            $currentEnrollment->id,
+            $currentEnrollment->course_schedule_id
+        );
+    }
+
+    $enrollment = $currentEnrollment;
 
     $now = now();
 

@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Http\Request;
+use App\Services\RegistrationCancellationService;
 
 function getmsApplicationActor(Request $request)
 {
@@ -325,12 +326,34 @@ Route::get('/candidate-applications/{id}', function (
         ->orderByDesc('ce.enrolled_at')
         ->get();
 
-    return response()->view('applications.show', compact(
-        'user',
-        'candidate',
-        'courses',
-        'history'
-    ))->header('Cache-Control', 'no-store')
-      ->header('Referrer-Policy', 'no-referrer');
+
+        /*
+        |--------------------------------------------------------------------------
+        | Registration Cancellation Eligibility
+        |--------------------------------------------------------------------------
+        */
+
+        $cancellationService = app(
+            RegistrationCancellationService::class
+        );
+
+        $cancellationEligibility =
+            $cancellationService->getEligibility(
+                (int) $candidate->id
+            );
+
+        $cancellationAvailable =
+            $cancellationService->isAvailable();
+
+        return response()->view('applications.show', compact(
+            'user',
+            'candidate',
+            'courses',
+            'history',
+            'cancellationEligibility',
+            'cancellationAvailable'
+        ))->header('Cache-Control', 'no-store')
+        ->header('Referrer-Policy', 'no-referrer');
+
 
 })->whereNumber('id')->name('applications.show');

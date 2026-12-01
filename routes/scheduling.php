@@ -469,6 +469,31 @@ Route::post('/course-schedules', function (Request $request) {
 
 /*
 |--------------------------------------------------------------------------
+| Schedule Attendance Protection
+|--------------------------------------------------------------------------
+*/
+
+function getmsScheduleHasAttendance(
+    $scheduleId
+): bool {
+
+    return DB::table('attendance_sessions as ats')
+        ->join(
+            'course_schedule_days as d',
+            'd.id',
+            '=',
+            'ats.course_schedule_day_id'
+        )
+        ->where(
+            'd.course_schedule_id',
+            $scheduleId
+        )
+        ->exists();
+}
+
+
+/*
+|--------------------------------------------------------------------------
 | Edit Course Schedule
 |--------------------------------------------------------------------------
 */
@@ -485,6 +510,12 @@ Route::get('/course-schedules/{id}/edit', function (Request $request, $id) {
         $schedule->status === 'scheduled' &&
         $schedule->start_date > now('Asia/Colombo')->toDateString(),
         403
+    );
+
+    abort_if(
+        getmsScheduleHasAttendance($schedule->id),
+        422,
+        'This schedule cannot be edited because attendance has been finalized.'
     );
 
     $selectedResources = DB::table('schedule_resource_persons')
@@ -539,6 +570,12 @@ Route::put('/course-schedules/{id}', function (Request $request, $id) {
             $schedule->status === 'scheduled' &&
             $schedule->start_date > now('Asia/Colombo')->toDateString(),
             403
+        );
+
+        abort_if(
+            getmsScheduleHasAttendance($schedule->id),
+            422,
+            'This schedule cannot be modified because attendance has been finalized.'
         );
 
         $data = getmsValidateSchedule($request, $id);
@@ -623,6 +660,12 @@ Route::post('/course-schedules/{id}/cancel', function (
                 $schedule->start_date >
                     now('Asia/Colombo')->toDateString(),
                 403
+            );
+
+            abort_if(
+                getmsScheduleHasAttendance($schedule->id),
+                422,
+                'This schedule cannot be cancelled because attendance has been finalized.'
             );
 
             /*

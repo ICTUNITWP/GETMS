@@ -22,6 +22,123 @@ class RegistrationCancellationService
         return false;
     }
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | Registration Attendance Verification
+    |--------------------------------------------------------------------------
+    */
+
+    public function hasAttendance(
+        int $registrationId
+    ): bool {
+
+        return DB::table('attendance_records as ar')
+            ->join(
+                'course_enrollments as ce',
+                'ce.id',
+                '=',
+                'ar.course_enrollment_id'
+            )
+            ->join(
+                'candidate_course_requests as ccr',
+                'ccr.id',
+                '=',
+                'ce.candidate_course_request_id'
+            )
+            ->where(
+                'ccr.registration_id',
+                $registrationId
+            )
+            ->exists();
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Registration Cancellation Eligibility
+    |--------------------------------------------------------------------------
+    */
+
+    public function getEligibility(
+        int $registrationId
+    ): array {
+
+        $registration = DB::table(
+            'candidate_registrations'
+        )
+            ->where('id', $registrationId)
+            ->first();
+
+        if (!$registration) {
+
+            return [
+                'eligible' => false,
+                'message' => 'Registration not found.',
+            ];
+        }
+
+        if ($registration->status !== 'registered') {
+
+            return [
+                'eligible' => false,
+                'message' =>
+                    'Only active registrations can be cancelled.',
+            ];
+        }
+
+        /*
+        * Check all historical attendance records,
+        * regardless of current enrollment status.
+        */
+
+        if ($this->hasAttendance($registrationId)) {
+
+            return [
+                'eligible' => false,
+                'message' =>
+                    'Registration cannot be cancelled because attendance has already been recorded.',
+            ];
+        }
+
+        /*
+        * Protect historical terminal enrollments.
+        */
+
+        $hasTerminalEnrollment =
+            DB::table('course_enrollments as ce')
+                ->join(
+                    'candidate_course_requests as ccr',
+                    'ccr.id',
+                    '=',
+                    'ce.candidate_course_request_id'
+                )
+                ->where(
+                    'ccr.registration_id',
+                    $registrationId
+                )
+                ->whereIn(
+                    'ce.status',
+                    ['absent', 'completed']
+                )
+                ->exists();
+
+        if ($hasTerminalEnrollment) {
+
+            return [
+                'eligible' => false,
+                'message' =>
+                    'Registration contains finalized enrollment history and cannot be cancelled.',
+            ];
+        }
+
+        return [
+            'eligible' => true,
+            'message' =>
+                'No attendance records or finalized enrollments were found. MFA verification is required before cancellation.',
+        ];
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Cancel Registration
@@ -98,6 +215,34 @@ class RegistrationCancellationService
         $mfaVerifiedAt
     ): void {
 
+
+    /*
+    * Cancellation must execute inside a transaction.
+    */
+
+    abort_unless(
+        DB::transactionLevel() > 0,
+        500,
+        'Registration cancellation requires a database transaction.'
+    );
+
+    /*
+    * Lock and revalidate the annual registration.
+    */
+
+    $registration = DB::table('candidate_registrations')
+        ->where('id', $registration->id)
+        ->lockForUpdate()
+        ->first();
+
+    abort_unless($registration, 404);
+
+    abort_unless(
+        $registration->status === 'registered',
+        422,
+        'Registration is no longer active.'
+    );
+
         $now = now();
 
         $requests = DB::table('candidate_course_requests')
@@ -114,6 +259,72 @@ class RegistrationCancellationService
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
+
+
+        /*
+        * Final attendance check using a locking read.
+        *
+        * Check historical enrollments as well as
+        * currently active enrollments.
+        */
+
+        $attendanceRecord = DB::table('attendance_records')
+            ->whereIn(
+                'course_enrollment_id',
+                $enrollments->pluck('id')
+            )
+            ->lockForUpdate()
+            ->first();
+
+        if ($attendanceRecord) {
+
+            throw ValidationException::withMessages([
+
+                'registration' =>
+                    'Registration cannot be cancelled because attendance has already been recorded.',
+
+            ]);
+        }
+
+        /*
+        * Protect finalized enrollment states.
+        */
+
+        $hasTerminalEnrollment = $enrollments->contains(
+            fn ($enrollment) => in_array(
+                $enrollment->status,
+                ['absent', 'completed'],
+                true
+            )
+        );
+
+        if ($hasTerminalEnrollment) {
+
+            throw ValidationException::withMessages([
+
+                'registration' =>
+                    'Registration contains finalized enrollment history.',
+
+            ]);
+        }
+
+        $hasTerminalRequest = $requests->contains(
+            fn ($request) => in_array(
+                $request->status,
+                ['absent', 'completed'],
+                true
+            )
+        );
+
+        if ($hasTerminalRequest) {
+
+            throw ValidationException::withMessages([
+
+                'registration' =>
+                    'Registration contains finalized course requests.',
+
+            ]);
+        }
 
         /*
          * Preserve previous states before making changes.
@@ -228,6 +439,11 @@ class RegistrationCancellationService
                 'registration_id',
                 $registration->id
             )
+            ->whereIn('status', [
+                'pending_enrollment',
+                'enrolled',
+                'pool',
+            ])
             ->update([
                 'status' => 'cancelled',
                 'updated_at' => $now,

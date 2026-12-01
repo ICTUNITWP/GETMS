@@ -521,4 +521,314 @@
 
 @endforelse
 
+
+{{-- Course Completion Management --}}
+
+<div class="card">
+
+    <h2>Course Completion</h2>
+
+    <p class="muted">
+
+        Review the enrollment summary and
+        finalize the training programme.
+
+    </p>
+
+    <div style="
+        display:grid;
+        grid-template-columns:
+            repeat(auto-fit, minmax(130px, 1fr));
+        gap:15px;
+        margin:20px 0;
+    ">
+
+        <div class="day-summary-item">
+
+            <span class="muted">
+
+                Active Enrollments
+
+            </span>
+
+            <h2 style="color:#087E8B;">
+
+                {{ $enrollmentSummary->get(
+                    'enrolled', 0
+                ) }}
+
+            </h2>
+
+        </div>
+
+        <div class="day-summary-item">
+
+            <span class="muted">
+
+                Completed
+
+            </span>
+
+            <h2 style="color:#16A34A;">
+
+                {{ $enrollmentSummary->get(
+                    'completed', 0
+                ) }}
+
+            </h2>
+
+        </div>
+
+        <div class="day-summary-item">
+
+            <span class="muted">
+
+                Absent
+
+            </span>
+
+            <h2 style="color:#DC2626;">
+
+                {{ $enrollmentSummary->get(
+                    'absent', 0
+                ) }}
+
+            </h2>
+
+        </div>
+
+        <div class="day-summary-item">
+
+            <span class="muted">
+
+                Pool
+
+            </span>
+
+            <h2 style="color:#D97706;">
+
+                {{ $enrollmentSummary->get(
+                    'pool', 0
+                ) }}
+
+            </h2>
+
+        </div>
+
+        <div class="day-summary-item">
+
+            <span class="muted">
+
+                Cancelled
+
+            </span>
+
+            <h2 style="color:#64748B;">
+
+                {{ $enrollmentSummary->get(
+                    'cancelled', 0
+                ) }}
+
+            </h2>
+
+        </div>
+
+    </div>
+
+
+    @if($schedule->status === 'completed')
+
+        <div style="
+            background:#DCFCE7;
+            border:1px solid #86EFAC;
+            border-radius:8px;
+            color:#166534;
+            padding:20px;
+        ">
+
+            <h3 style="margin-top:0;">
+
+                Course Completed
+
+            </h3>
+
+            <p>
+
+                This training programme has been
+                successfully completed.
+
+            </p>
+
+            <p>
+
+                Attendance records and enrollment
+                histories are preserved.
+
+            </p>
+
+            <p>
+
+                Course completion cannot be
+                reversed through this module.
+
+            </p>
+
+        </div>
+
+
+    @elseif($schedule->status === 'cancelled')
+
+        <div style="
+            background:#F1F5F9;
+            border-radius:8px;
+            padding:15px;
+        ">
+
+            This schedule has been cancelled
+            and cannot be completed.
+
+        </div>
+
+
+    @elseif($completionReadiness['ready'])
+
+        <div style="
+            background:#E7F5F4;
+            border:1px solid #B8DEDA;
+            color:#0F4C5C;
+            border-radius:8px;
+            padding:20px;
+            margin-bottom:20px;
+        ">
+
+            <strong>
+
+                Ready for Course Completion
+
+            </strong>
+
+            <p>
+
+                All training days have been
+                finalized and the training
+                programme has ended.
+
+            </p>
+
+            <p>
+
+                Eligible active enrollments will
+                be marked as Completed after
+                server-side validation.
+
+            </p>
+
+            <p>
+
+                Existing Absent, Pool and Cancelled
+                enrollments will remain unchanged.
+
+            </p>
+
+            @if($enrolledCount === 0)
+
+                <p>
+
+                    There are no remaining active
+                    enrollments. Completing this
+                    course will close the schedule
+                    without completing any candidates.
+
+                </p>
+
+            @endif
+
+        </div>
+
+
+        <form method="POST"
+
+              action="{{ route(
+                  'attendance.complete',
+                  $schedule->id
+              ) }}"
+
+              onsubmit="return confirm(
+                  'Complete this course permanently? This action cannot be undone.'
+              );">
+
+            @csrf
+
+            <label style="
+                display:flex;
+                align-items:center;
+                gap:10px;
+                margin-bottom:20px;
+            ">
+
+                <input
+                    type="checkbox"
+
+                    name="confirm_completion"
+
+                    value="1"
+
+                    style="width:auto;"
+
+                    required
+                >
+
+                I confirm that this training
+                programme is ready for completion.
+
+            </label>
+
+            <button type="submit">
+
+                Complete Course
+
+            </button>
+
+        </form>
+
+
+    @else
+
+        <div style="
+            background:#FFFBEB;
+            border:1px solid #FDE68A;
+            border-radius:8px;
+            padding:20px;
+            color:#92400E;
+        ">
+
+            <strong>
+
+                Course Completion Pending
+
+            </strong>
+
+            <p>
+
+                {{ $completionReadiness['message'] }}
+
+            </p>
+
+            <button type="button"
+                    disabled
+                    style="
+                        opacity:0.5;
+                        cursor:not-allowed;
+                    ">
+
+                Complete Course
+
+            </button>
+
+        </div>
+
+    @endif
+
+</div>
+
 @endsection

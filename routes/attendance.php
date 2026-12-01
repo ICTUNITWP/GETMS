@@ -470,6 +470,24 @@ Route::get('/attendance-management/{id}', function (
         ->get()
         ->groupBy('attendance_session_id');
 
+
+    /*
+    * Course completion readiness.
+    */
+
+    $completionReadiness =
+        getmsCourseCompletionReadiness($schedule->id);
+
+    /*
+    * Enrollment status summary.
+    */
+
+    $enrollmentSummary = DB::table('course_enrollments')
+        ->where('course_schedule_id', $schedule->id)
+        ->selectRaw('status, COUNT(*) as total')
+        ->groupBy('status')
+        ->pluck('total', 'status');
+
     return response()
         ->view('attendance.show', compact(
             'user',
@@ -477,9 +495,12 @@ Route::get('/attendance-management/{id}', function (
             'days',
             'enrolledCount',
             'attendanceRecords',
-            'today'
+            'today',
+            'completionReadiness',
+            'enrollmentSummary'
         ))
         ->header('Cache-Control', 'no-store');
+
 
 })->whereNumber('id')->name('attendance.show');
 
@@ -537,9 +558,16 @@ function getmsValidateAttendanceDay(
      * Prevent duplicate or edited attendance.
      */
 
-    $alreadyFinalized = DB::table('attendance_sessions')
-        ->where('course_schedule_day_id', $dayId)
-        ->exists();
+    $sessionQuery = DB::table('attendance_sessions')
+        ->where('course_schedule_day_id', $dayId);
+
+    if ($lock) {
+
+        $sessionQuery->lockForUpdate();
+    }
+
+    $alreadyFinalized =
+        $sessionQuery->first() !== null;
 
     abort_if(
         $alreadyFinalized,
@@ -607,10 +635,33 @@ function getmsAttendanceCandidates(
             '=',
             'cr.office_id'
         )
+
+        ->join(
+            'course_schedules as cs',
+            'cs.id',
+            '=',
+            'ce.course_schedule_id'
+        )
+        ->join(
+            'course_offerings as co',
+            'co.id',
+            '=',
+            'cs.course_offering_id'
+        )
         ->where('ce.course_schedule_id', $scheduleId)
+        ->where('cs.status', 'scheduled')
         ->where('ce.status', 'enrolled')
         ->where('ccr.status', 'enrolled')
-        ->where('cr.status', 'registered');
+        ->where('cr.status', 'registered')
+        ->whereColumn(
+            'ccr.course_offering_id',
+            'cs.course_offering_id'
+        )
+        ->whereColumn(
+            'cr.training_year_id',
+            'co.training_year_id'
+        );
+
 
     /*
      * From Day 02 onwards, candidates must have
@@ -774,6 +825,33 @@ Route::post(
                     $id,
                     $day->day_number
                 );
+
+            /*
+            * Do not silently exclude inconsistent active
+            * enrollments from a finalized attendance roster.
+            */
+
+            $activeEnrollmentCount =
+                DB::table('course_enrollments')
+                    ->where(
+                        'course_schedule_id',
+                        $schedule->id
+                    )
+                    ->where('status', 'enrolled')
+                    ->count();
+
+            if (
+                (int) $activeEnrollmentCount !==
+                $initialCandidates->count()
+            ) {
+
+                throw ValidationException::withMessages([
+
+                    'attendance' =>
+                        'Inconsistent active enrollment records were detected. Attendance cannot be finalized until the enrollment records are reviewed.',
+
+                ]);
+            }
 
             /*
              * Lock annual registrations.
@@ -1048,3 +1126,489 @@ Route::post(
 )->whereNumber('id')
  ->whereNumber('dayId')
  ->name('attendance.save');
+
+
+/*
+|--------------------------------------------------------------------------
+| Course Completion Readiness
+|--------------------------------------------------------------------------
+*/
+
+function getmsCourseCompletionReadiness(
+    $scheduleId
+): array {
+
+    $schedule = DB::table('course_schedules')
+        ->where('id', $scheduleId)
+        ->first();
+
+    if (!$schedule) {
+
+        return [
+            'ready' => false,
+            'message' => 'Schedule not found.',
+        ];
+    }
+
+    if ($schedule->status === 'completed') {
+
+        return [
+            'ready' => false,
+            'message' =>
+                'This course has already been completed.',
+        ];
+    }
+
+    if ($schedule->status !== 'scheduled') {
+
+        return [
+            'ready' => false,
+            'message' =>
+                'Only active schedules can be completed.',
+        ];
+    }
+
+    /*
+     * Load training days.
+     */
+
+    $days = DB::table('course_schedule_days')
+        ->where('course_schedule_id', $scheduleId)
+        ->orderBy('day_number')
+        ->get();
+
+    if ($days->isEmpty()) {
+
+        return [
+            'ready' => false,
+            'message' =>
+                'No training days are available.',
+        ];
+    }
+
+    /*
+     * Verify the training programme has ended.
+     */
+
+    $lastDay = $days->last();
+
+    $courseEnd = \Carbon\Carbon::parse(
+        $lastDay->training_date . ' ' .
+        $lastDay->end_time,
+        'Asia/Colombo'
+    );
+
+    if (now('Asia/Colombo')->lt($courseEnd)) {
+
+        return [
+            'ready' => false,
+            'message' =>
+                'The training programme has not ended yet.',
+        ];
+    }
+
+    /*
+     * Every training day must be finalized.
+     */
+
+    $finalizedDays = DB::table('attendance_sessions')
+        ->whereIn(
+            'course_schedule_day_id',
+            $days->pluck('id')
+        )
+        ->count();
+
+    if ($finalizedDays !== $days->count()) {
+
+        return [
+            'ready' => false,
+            'message' =>
+                'Finalize attendance for all training days before completing this course.',
+        ];
+    }
+
+    return [
+        'ready' => true,
+        'message' =>
+            'All training days are finalized. Course completion is available.',
+    ];
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Candidate Completion Validation
+|--------------------------------------------------------------------------
+*/
+
+function getmsValidateCompletionAttendance(
+    $enrollmentId,
+    $scheduleId
+): void {
+
+    $days = DB::table('course_schedule_days')
+        ->where('course_schedule_id', $scheduleId)
+        ->orderBy('day_number')
+        ->get();
+
+    $records = DB::table('attendance_records as ar')
+        ->join(
+            'attendance_sessions as ats',
+            'ats.id',
+            '=',
+            'ar.attendance_session_id'
+        )
+        ->join(
+            'course_schedule_days as d',
+            'd.id',
+            '=',
+            'ats.course_schedule_day_id'
+        )
+        ->where(
+            'ar.course_enrollment_id',
+            $enrollmentId
+        )
+        ->where(
+            'd.course_schedule_id',
+            $scheduleId
+        )
+        ->select(
+            'd.id as day_id',
+            'd.day_number',
+            'ar.status'
+        )
+        ->get();
+
+    /*
+     * Verify first-day attendance.
+     */
+
+    $firstDay = $records->first(
+        fn ($record) =>
+            (int) $record->day_number === 1
+    );
+
+    abort_unless(
+        $firstDay &&
+        $firstDay->status === 'present',
+        422,
+        'An active enrollment does not have valid first-day attendance.'
+    );
+
+    /*
+     * Verify attendance exists for every day.
+     */
+
+    $expectedDays = $days
+        ->pluck('id')
+        ->map(fn ($id) => (string) $id)
+        ->sort(SORT_STRING)
+        ->values()
+        ->all();
+
+    $recordedDays = $records
+        ->pluck('day_id')
+        ->map(fn ($id) => (string) $id)
+        ->sort(SORT_STRING)
+        ->values()
+        ->all();
+
+    abort_unless(
+        $expectedDays === $recordedDays,
+        422,
+        'An active enrollment has incomplete attendance records.'
+    );
+
+    /*
+     * Validate stored attendance values.
+     */
+
+    foreach ($records as $record) {
+
+        abort_unless(
+            in_array(
+                $record->status,
+                ['present', 'absent'],
+                true
+            ),
+            422,
+            'Invalid attendance record detected.'
+        );
+    }
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Complete Training Course
+|--------------------------------------------------------------------------
+*/
+
+Route::post(
+    '/attendance-management/{id}/complete',
+
+    function (Request $request, $id) {
+
+        $user = getmsAttendanceActor($request);
+
+        $request->validate([
+
+            'confirm_completion' =>
+                'required|accepted',
+
+        ]);
+
+        $completedCount = DB::transaction(
+            function () use ($id, $user) {
+
+                /*
+                 * Lock the schedule first.
+                 */
+
+                $schedule = DB::table('course_schedules')
+                    ->where('id', $id)
+                    ->lockForUpdate()
+                    ->first();
+
+                abort_unless($schedule, 404);
+
+                abort_unless(
+                    $schedule->status === 'scheduled',
+                    422,
+                    'This schedule cannot be completed.'
+                );
+
+                /*
+                 * Validate completion readiness.
+                 */
+
+                $readiness =
+                    getmsCourseCompletionReadiness(
+                        $schedule->id
+                    );
+
+                if (!$readiness['ready']) {
+
+                    throw ValidationException::withMessages([
+
+                        'completion' =>
+                            $readiness['message'],
+
+                    ]);
+                }
+
+                /*
+                 * Load active enrollment references.
+                 */
+
+                $activeReferences =
+                    DB::table('course_enrollments as ce')
+                        ->join(
+                            'candidate_course_requests as ccr',
+                            'ccr.id',
+                            '=',
+                            'ce.candidate_course_request_id'
+                        )
+                        ->where(
+                            'ce.course_schedule_id',
+                            $schedule->id
+                        )
+                        ->where('ce.status', 'enrolled')
+                        ->select(
+                            'ce.id as enrollment_id',
+                            'ccr.id as request_id',
+                            'ccr.registration_id'
+                        )
+                        ->orderBy('ce.id')
+                        ->get();
+
+                /*
+                 * Lock annual registrations.
+                 */
+
+                $registrations =
+                    DB::table('candidate_registrations')
+                        ->whereIn(
+                            'id',
+                            $activeReferences
+                                ->pluck('registration_id')
+                                ->unique()
+                                ->values()
+                        )
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
+
+                /*
+                 * Lock course requests.
+                 */
+
+                $courseRequests =
+                    DB::table('candidate_course_requests')
+                        ->whereIn(
+                            'id',
+                            $activeReferences
+                                ->pluck('request_id')
+                                ->unique()
+                                ->values()
+                        )
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
+
+                /*
+                 * Lock active enrollments.
+                 */
+
+                $enrollments =
+                    DB::table('course_enrollments')
+                        ->where(
+                            'course_schedule_id',
+                            $schedule->id
+                        )
+                        ->where('status', 'enrolled')
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get();
+
+                /*
+                 * Detect changes to the active roster.
+                 */
+
+                $expectedIds = $activeReferences
+                    ->pluck('enrollment_id')
+                    ->map(fn ($id) => (string) $id)
+                    ->sort(SORT_STRING)
+                    ->values()
+                    ->all();
+
+                $actualIds = $enrollments
+                    ->pluck('id')
+                    ->map(fn ($id) => (string) $id)
+                    ->sort(SORT_STRING)
+                    ->values()
+                    ->all();
+
+                abort_unless(
+                    $expectedIds === $actualIds,
+                    422,
+                    'The enrollment list has changed. Reload the page.'
+                );
+
+                /*
+                 * Validate every active enrollment
+                 * before applying any changes.
+                 */
+
+                foreach ($enrollments as $enrollment) {
+
+                    $courseRequest = $courseRequests->get(
+                        $enrollment
+                            ->candidate_course_request_id
+                    );
+
+                    abort_unless(
+                        $courseRequest &&
+                        $courseRequest->status === 'enrolled',
+                        422,
+                        'Inconsistent course request status.'
+                    );
+
+                    abort_unless(
+                        (int) $courseRequest->course_offering_id
+                        ===
+                        (int) $schedule->course_offering_id,
+                        422,
+                        'Course offering mismatch.'
+                    );
+
+                    $registration = $registrations->get(
+                        $courseRequest->registration_id
+                    );
+
+                    abort_unless(
+                        $registration &&
+                        $registration->status === 'registered',
+                        422,
+                        'An enrollment belongs to an inactive registration.'
+                    );
+
+                    getmsValidateCompletionAttendance(
+                        $enrollment->id,
+                        $schedule->id
+                    );
+                }
+
+                /*
+                 * Complete all eligible enrollments.
+                 */
+
+                $completedCount = 0;
+
+                foreach ($enrollments as $enrollment) {
+
+                    getmsChangeEnrollmentStatus(
+
+                        $enrollment,
+
+                        'completed',
+
+                        'Training course completed: ' .
+                            $schedule->schedule_code,
+
+                        $user
+                    );
+
+                    $completedCount++;
+                }
+
+                /*
+                 * Complete the course schedule.
+                 */
+
+                DB::table('course_schedules')
+                    ->where('id', $schedule->id)
+                    ->update([
+
+                        'status' => 'completed',
+
+                        'updated_at' => now(),
+
+                    ]);
+
+                /*
+                 * Schedule completion audit.
+                 */
+
+                getmsScheduleAudit(
+
+                    $user,
+
+                    'complete',
+
+                    'course_schedule',
+
+                    $schedule->id
+                );
+
+                return $completedCount;
+
+            },
+
+            3
+        );
+
+        return redirect()
+            ->route('attendance.show', $id)
+            ->with(
+                'message',
+                'Course completed successfully. ' .
+                $completedCount .
+                ' enrollment(s) marked as Completed.'
+            );
+    }
+
+)->whereNumber('id')
+ ->name('attendance.complete');

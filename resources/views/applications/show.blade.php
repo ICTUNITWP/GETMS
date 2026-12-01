@@ -467,6 +467,55 @@
 
             </ul>
 
+            @if(!$cancellationEligibility['eligible'])
+
+                <div style="
+                    background:#FEE2E2;
+                    border:1px solid #FECACA;
+                    border-radius:8px;
+                    padding:15px;
+                    color:#991B1B;
+                    margin:15px 0;
+                ">
+
+                    <strong>
+                        Registration Cancellation Restricted
+                    </strong>
+
+                    <p>
+
+                        {{ $cancellationEligibility['message'] }}
+
+                    </p>
+
+                </div>
+
+            @else
+
+                <div style="
+                    background:#E7F5F4;
+                    border:1px solid #B8DEDA;
+                    border-radius:8px;
+                    padding:15px;
+                    color:#0F4C5C;
+                    margin:15px 0;
+                ">
+
+                    <strong>
+                        Attendance Eligibility Verified
+                    </strong>
+
+                    <p>
+
+                        {{ $cancellationEligibility['message'] }}
+
+                    </p>
+
+                </div>
+
+            @endif
+
+
             <button type="button"
                     disabled
                     style="
@@ -480,16 +529,25 @@
 
             </button>
 
-            <p style="
-                color:#92400E;
-                font-size:13px;
-                margin-top:12px;
-            ">
 
-                This action will become available after
-                Attendance Management and MFA integration.
+            @if(
+                $cancellationEligibility['eligible'] &&
+                !$cancellationAvailable
+            )
 
-            </p>
+                <p style="
+                    color:#92400E;
+                    font-size:13px;
+                    margin-top:12px;
+                ">
+
+                    Cancellation remains disabled until
+                    mandatory MFA verification is implemented.
+
+                </p>
+
+            @endif
+
 
         </div>
 
