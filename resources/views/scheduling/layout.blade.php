@@ -229,6 +229,13 @@
 
     </a>
 
+    <a href="{{ route('attendance.index') }}"
+    class="{{ request()->routeIs('attendance.*') ? 'active' : '' }}">
+
+        Attendance Management
+
+    </a>
+
     <form method="POST" action="/logout">
 
         @csrf

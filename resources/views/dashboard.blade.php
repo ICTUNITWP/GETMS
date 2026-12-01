@@ -132,6 +132,10 @@
                 Course Enrollment
             </a>
 
+            <a href="{{ route('attendance.index') }}">
+                Attendance Management
+            </a>
+
         @endif
 
         @if($user->role === 'office_coordinator')

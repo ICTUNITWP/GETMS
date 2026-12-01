@@ -338,16 +338,15 @@
 
                                     @if($canEnroll)
 
-                                        <option value="pool">
+                                        <option value="pool"
+                                            @disabled(
+                                                getmsHasPendingAttendance(
+                                                    $activeEnrollment->course_schedule_id
+                                                )
+                                            )>
+
                                             Move to Pool
-                                        </option>
 
-                                    @endif
-
-                                    @if(!$beforeStart)
-
-                                        <option value="absent">
-                                            Mark as Absent
                                         </option>
 
                                     @endif
@@ -387,6 +386,57 @@
                             </div>
 
                         </form>
+
+
+                        @if(!$beforeStart)
+
+                            <div style="
+                                background:#E7F5F4;
+                                color:#0F4C5C;
+                                border:1px solid #B8DEDA;
+                                border-radius:8px;
+                                padding:15px;
+                                margin-top:15px;
+                            ">
+
+                                <strong>Attendance Management</strong>
+
+                                <p>
+
+                                    First-day absence must be recorded
+                                    through Attendance Management.
+
+                                </p>
+
+                                @if(
+                                    getmsHasPendingAttendance(
+                                        $activeEnrollment->course_schedule_id
+                                    )
+                                )
+
+                                    <p style="color:#92400E;">
+
+                                        Pending attendance must be finalized
+                                        before this candidate can be moved
+                                        to Pool.
+
+                                    </p>
+
+                                @endif
+
+                                <a href="{{ route(
+                                    'attendance.show',
+                                    $activeEnrollment->course_schedule_id
+                                ) }}"
+                                class="btn">
+
+                                    View Schedule Attendance
+
+                                </a>
+
+                            </div>
+
+                        @endif
 
                         <div style="
                             background:#F6F9FB;

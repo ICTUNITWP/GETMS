@@ -586,6 +586,38 @@ Route::post('/course-enrollment/{id}/enroll', function (
 
 /*
 |--------------------------------------------------------------------------
+| Pending Attendance Protection
+|--------------------------------------------------------------------------
+*/
+
+function getmsHasPendingAttendance($scheduleId): bool
+{
+    $today = now('Asia/Colombo')->toDateString();
+
+    return DB::table('course_schedule_days as d')
+        ->where(
+            'd.course_schedule_id',
+            $scheduleId
+        )
+        ->where(
+            'd.training_date',
+            '<=',
+            $today
+        )
+        ->whereNotExists(function ($q) {
+
+            $q->selectRaw('1')
+                ->from('attendance_sessions as ats')
+                ->whereColumn(
+                    'ats.course_schedule_day_id',
+                    'd.id'
+                );
+        })
+        ->exists();
+}
+
+/*
+|--------------------------------------------------------------------------
 | Enrollment Status Change Helper
 |--------------------------------------------------------------------------
 */
@@ -667,7 +699,7 @@ Route::post(
                 'required|integer|exists:course_enrollments,id',
 
             'action' =>
-                'required|in:pool,absent,correction',
+                'required|in:pool,correction',
 
             'reason' =>
                 'required|string|max:2000',
@@ -744,19 +776,18 @@ Route::post(
                 ->find($registration->training_year_id);
 
             /*
-             * Absent can only be recorded on or after
-             * the first training date.
-             */
+            * Protect pending daily attendance.
+            */
 
-            if ($data['action'] === 'absent') {
+            if (
+                $data['action'] === 'pool' &&
+                getmsHasPendingAttendance($schedule->id)
+            ) {
 
-                if ($today < $schedule->start_date) {
-
-                    throw ValidationException::withMessages([
-                        'action' =>
-                            'Cannot mark absent before the training date.'
-                    ]);
-                }
+                throw ValidationException::withMessages([
+                    'action' =>
+                        'Finalize all due attendance days before moving this candidate to Pool.'
+                ]);
             }
 
             /*
@@ -798,9 +829,7 @@ Route::post(
                 }
             }
 
-            $newStatus = $data['action'] === 'absent'
-                ? 'absent'
-                : 'pool';
+            $newStatus = 'pool';
 
             $reason = $data['action'] === 'correction'
                 ? 'Enrollment correction: ' . $data['reason']

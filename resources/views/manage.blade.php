@@ -31,6 +31,10 @@
                             Course Enrollment
                         </a>
 
+                        <a href="{{ route('attendance.index') }}">
+                            Attendance Management
+                        </a>
+
                     @endif
 
                     <form method="POST" action="/logout">
