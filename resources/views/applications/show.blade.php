@@ -535,4 +535,145 @@
 
 </div>
 
+
+<div class="card">
+
+    <h2>NIC Management</h2>
+
+    @if($candidate->status === 'registered')
+
+        <p class="muted">
+
+            Authorized PTR Officers may correct an
+            incorrectly registered candidate NIC
+            after identity and MFA verification.
+
+        </p>
+
+        <div style="
+            border:1px solid #CBD5E1;
+            border-radius:8px;
+            padding:20px;
+            background:#F6F9FB;
+        ">
+
+            <h3 style="
+                color:#0F4C5C;
+                margin-top:0;
+            ">
+
+                Correct Candidate NIC
+
+            </h3>
+
+            <div style="margin-bottom:20px;">
+
+                <label>Current NIC</label>
+
+                <input type="text"
+                       value="{{ $candidate->nic }}"
+                       readonly
+                       autocomplete="off">
+
+            </div>
+
+            <div style="margin-bottom:20px;">
+
+                <label>Correct NIC Number</label>
+
+                <input type="text"
+                       placeholder="Enter corrected NIC"
+                       maxlength="12"
+                       autocomplete="off"
+                       disabled>
+
+            </div>
+
+            <div style="margin-bottom:20px;">
+
+                <label>Correction Reason (Required)</label>
+
+                <textarea rows="3"
+                          maxlength="2000"
+                          placeholder="Enter reason for NIC correction"
+                          disabled></textarea>
+
+            </div>
+
+            <div style="margin-bottom:20px;">
+
+                <label style="
+                    display:flex;
+                    align-items:center;
+                    gap:10px;
+                ">
+
+                    <input type="checkbox"
+                           style="width:auto;"
+                           disabled>
+
+                    I confirm that the candidate's
+                    identity has been verified using
+                    valid supporting documents.
+
+                </label>
+
+            </div>
+
+            <div style="
+                background:#FFFBEB;
+                color:#92400E;
+                padding:15px;
+                border-radius:6px;
+                margin-bottom:20px;
+            ">
+
+                <strong>Important:</strong>
+
+                Correcting the NIC will update the
+                candidate identity across all
+                training years.
+
+                Existing registrations, enrollments
+                and training history will be preserved.
+
+            </div>
+
+            <button type="button"
+                    disabled
+                    style="
+                        opacity:0.5;
+                        cursor:not-allowed;
+                    ">
+
+                Verify MFA and Correct NIC
+
+            </button>
+
+            <p style="
+                color:#64748B;
+                font-size:13px;
+                margin-top:12px;
+            ">
+
+                NIC correction will become available
+                after mandatory MFA integration.
+
+            </p>
+
+        </div>
+
+    @else
+
+        <p class="muted">
+
+            NIC correction is not available through
+            an inactive or cancelled registration.
+
+        </p>
+
+    @endif
+
+</div>
+
 @endsection
