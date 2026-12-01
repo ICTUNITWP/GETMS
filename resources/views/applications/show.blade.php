@@ -407,4 +407,132 @@
 
 </div>
 
+
+<div class="card">
+
+    <h2>Registration Management</h2>
+
+    @if($candidate->status === 'registered')
+
+        <p class="muted">
+
+            Invalid candidate registrations may be
+            cancelled by an authorized PTR Officer.
+
+        </p>
+
+        <div style="
+            border:1px solid #FECACA;
+            border-radius:8px;
+            padding:20px;
+            background:#FFF7F7;
+        ">
+
+            <h3 style="
+                color:#991B1B;
+                margin-top:0;
+            ">
+
+                Cancel Registration
+
+            </h3>
+
+            <p>
+
+                Registration cancellation will cancel
+                associated course requests and active
+                enrollments while preserving historical
+                records.
+
+            </p>
+
+            <ul>
+
+                <li>
+                    Cancellation reason is mandatory.
+                </li>
+
+                <li>
+                    Attendance must not have been recorded.
+                </li>
+
+                <li>
+                    MFA verification is required.
+                </li>
+
+                <li>
+                    The candidate may be registered again
+                    after successful cancellation.
+                </li>
+
+            </ul>
+
+            <button type="button"
+                    disabled
+                    style="
+                        background:#DC2626;
+                        color:white;
+                        opacity:0.5;
+                        cursor:not-allowed;
+                    ">
+
+                Cancel Registration
+
+            </button>
+
+            <p style="
+                color:#92400E;
+                font-size:13px;
+                margin-top:12px;
+            ">
+
+                This action will become available after
+                Attendance Management and MFA integration.
+
+            </p>
+
+        </div>
+
+    @elseif($candidate->status === 'cancelled')
+
+        <div style="
+            background:#FEE2E2;
+            color:#991B1B;
+            padding:20px;
+            border-radius:8px;
+        ">
+
+            <h3>Registration Cancelled</h3>
+
+            <p>
+
+                <strong>Cancellation Reason:</strong>
+
+                {{ $candidate->cancellation_reason
+                    ?? 'Not recorded' }}
+
+            </p>
+
+            <p>
+
+                <strong>Cancelled At:</strong>
+
+                {{ $candidate->cancelled_at
+                    ?? 'Not recorded' }}
+
+            </p>
+
+            <p>
+
+                This registration is retained for
+                historical and audit purposes.
+
+            </p>
+
+        </div>
+
+    @endif
+
+</div>
+
 @endsection

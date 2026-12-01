@@ -46,3 +46,199 @@ Artisan::command('getms:dev-offerings {year}', function () {
     return 0;
 
 });
+
+
+/*
+|--------------------------------------------------------------------------
+| Annual Pending and Pool Expiration
+|--------------------------------------------------------------------------
+*/
+
+Artisan::command(
+    'getms:expire-requests {--dry-run}',
+    function () {
+
+        $currentYear = now('Asia/Colombo')->year;
+
+        $query = DB::table('candidate_course_requests as ccr')
+            ->join(
+                'candidate_registrations as cr',
+                'cr.id',
+                '=',
+                'ccr.registration_id'
+            )
+            ->join(
+                'training_years as ty',
+                'ty.id',
+                '=',
+                'cr.training_year_id'
+            )
+            ->where('ty.year', '<', $currentYear)
+            ->where('cr.status', 'registered')
+            ->whereIn('ccr.status', [
+                'pending_enrollment',
+                'pool'
+            ]);
+
+        if ($this->option('dry-run')) {
+
+            $count = (clone $query)->count();
+
+            $this->info(
+                $count . ' course request(s) eligible for expiration.'
+            );
+
+            return 0;
+        }
+
+        $expiredCount = 0;
+
+        $query->select('ccr.id as request_id')
+            ->chunkById(
+                200,
+                function ($records) use (
+                    &$expiredCount,
+                    $currentYear
+                ) {
+
+                    foreach ($records as $record) {
+
+                        $updated = DB::transaction(
+                            function () use (
+                                $record,
+                                $currentYear
+                            ) {
+
+                                $initial = DB::table(
+                                    'candidate_course_requests'
+                                )->find($record->request_id);
+
+                                if (!$initial) {
+                                    return 0;
+                                }
+
+                                $registration = DB::table(
+                                    'candidate_registrations'
+                                )
+                                    ->where(
+                                        'id',
+                                        $initial->registration_id
+                                    )
+                                    ->lockForUpdate()
+                                    ->first();
+
+                                if (
+                                    !$registration ||
+                                    $registration->status !== 'registered'
+                                ) {
+                                    return 0;
+                                }
+
+                                $year = DB::table('training_years')
+                                    ->find(
+                                        $registration->training_year_id
+                                    );
+
+                                if (
+                                    !$year ||
+                                    $year->year >= $currentYear
+                                ) {
+                                    return 0;
+                                }
+
+                                $courseRequest = DB::table(
+                                    'candidate_course_requests'
+                                )
+                                    ->where(
+                                        'id',
+                                        $record->request_id
+                                    )
+                                    ->lockForUpdate()
+                                    ->first();
+
+                                if (
+                                    !$courseRequest ||
+                                    !in_array(
+                                        $courseRequest->status,
+                                        [
+                                            'pending_enrollment',
+                                            'pool'
+                                        ],
+                                        true
+                                    )
+                                ) {
+                                    return 0;
+                                }
+
+                                $hasActiveEnrollment = DB::table(
+                                    'course_enrollments'
+                                )
+                                    ->where(
+                                        'candidate_course_request_id',
+                                        $courseRequest->id
+                                    )
+                                    ->where('status', 'enrolled')
+                                    ->exists();
+
+                                if ($hasActiveEnrollment) {
+
+                                    throw new \RuntimeException(
+                                        'Inconsistent enrollment for request ID: '
+                                        . $courseRequest->id
+                                    );
+                                }
+
+                                DB::table('annual_expiration_logs')
+                                    ->insert([
+                                        'course_request_id' =>
+                                            $courseRequest->id,
+
+                                        'training_year_id' =>
+                                            $registration->training_year_id,
+
+                                        'previous_status' =>
+                                            $courseRequest->status,
+
+                                        'new_status' => 'expired',
+
+                                        'expired_at' => now(),
+                                    ]);
+
+                                return DB::table(
+                                    'candidate_course_requests'
+                                )
+                                    ->where('id', $courseRequest->id)
+                                    ->update([
+                                        'status' => 'expired',
+                                        'updated_at' => now(),
+                                    ]);
+
+                            },
+                            3
+                        );
+
+                        $expiredCount += $updated;
+                    }
+
+                },
+                'ccr.id',
+                'request_id'
+            );
+
+        $this->info(
+            $expiredCount . ' course request(s) expired successfully.'
+        );
+
+        return 0;
+
+    }
+)->purpose(
+    'Expire pending and pool course requests from previous training years'
+);
+
+\Illuminate\Support\Facades\Schedule::command(
+    'getms:expire-requests'
+)
+    ->dailyAt('00:05')
+    ->timezone('Asia/Colombo')
+    ->withoutOverlapping();
