@@ -113,6 +113,448 @@ function getmsCostScheduleQuery()
 
 /*
 |--------------------------------------------------------------------------
+| Schedule Financial Comparison
+|--------------------------------------------------------------------------
+*/
+
+function getmsCostComparison($scheduleId): object
+{
+    /*
+     * Match estimated categories with their
+     * corresponding actual cost records.
+     */
+
+    $estimatedItems = DB::table('estimated_costs as ec')
+
+        ->leftJoin(
+            'actual_costs as ac',
+            function ($join) {
+
+                $join->on(
+                    'ac.course_schedule_id',
+                    '=',
+                    'ec.course_schedule_id'
+                )
+
+                ->on(
+                    'ac.cost_category_id',
+                    '=',
+                    'ec.cost_category_id'
+                );
+            }
+        )
+
+        ->where(
+            'ec.course_schedule_id',
+            $scheduleId
+        )
+
+        ->selectRaw('
+
+            COUNT(ec.id)
+                as estimated_categories,
+
+            COUNT(ac.id)
+                as recorded_categories,
+
+            COUNT(ec.id) - COUNT(ac.id)
+                as missing_categories,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN ac.id IS NULL
+                        THEN ec.amount
+                        ELSE 0
+                    END
+                ),
+                0
+            ) as pending_estimated_total
+
+        ')
+
+        ->first();
+
+
+    /*
+     * Actual expenditure without an
+     * estimated cost record.
+     */
+
+    $unplannedItems = DB::table('actual_costs as ac')
+
+        ->leftJoin(
+            'estimated_costs as ec',
+            function ($join) {
+
+                $join->on(
+                    'ec.course_schedule_id',
+                    '=',
+                    'ac.course_schedule_id'
+                )
+
+                ->on(
+                    'ec.cost_category_id',
+                    '=',
+                    'ac.cost_category_id'
+                );
+            }
+        )
+
+        ->where(
+            'ac.course_schedule_id',
+            $scheduleId
+        )
+
+        ->whereNull('ec.id')
+
+        ->selectRaw('
+
+            COUNT(ac.id)
+                as unplanned_categories,
+
+            COALESCE(
+                SUM(ac.amount),
+                0
+            ) as unplanned_total
+
+        ')
+
+        ->first();
+
+
+    /*
+     * Calculate overall financial performance.
+     */
+
+    $financial = getmsCostScheduleQuery()
+
+        ->where('cs.id', $scheduleId)
+
+        ->selectRaw('
+
+            COALESCE(
+                cf.estimated_total,
+                ec.estimated_total,
+                0
+            ) as estimated_total,
+
+            COALESCE(
+                cf.actual_total,
+                ac.actual_total,
+                0
+            ) as actual_total,
+
+            COALESCE(
+                cf.variance,
+                COALESCE(ac.actual_total, 0)
+                    - COALESCE(ec.estimated_total, 0)
+            ) as variance,
+
+            CASE
+
+                WHEN COALESCE(
+                    cf.estimated_total,
+                    ec.estimated_total,
+                    0
+                ) > 0
+
+                AND (
+                    cf.id IS NOT NULL
+                    OR COALESCE(ac.actual_count, 0) > 0
+                )
+
+                THEN ROUND(
+
+                    COALESCE(
+                        cf.actual_total,
+                        ac.actual_total,
+                        0
+                    )
+
+                    /
+
+                    COALESCE(
+                        cf.estimated_total,
+                        ec.estimated_total,
+                        0
+                    )
+
+                    * 100,
+
+                    2
+                )
+
+                ELSE NULL
+
+            END as utilization_percentage,
+
+            COALESCE(
+                ac.actual_count,
+                0
+            ) as actual_count,
+
+            CASE
+
+                WHEN cf.id IS NOT NULL
+                THEN 1
+
+                ELSE 0
+
+            END as is_finalized
+
+        ')
+
+        ->first();
+
+    abort_unless($financial, 404);
+
+
+    /*
+     * Estimated category entry progress.
+     *
+     * A saved zero amount is considered
+     * a recorded actual cost.
+     */
+
+    $estimatedCount =
+        (int) $estimatedItems->estimated_categories;
+
+    $recordedCount =
+        (int) $estimatedItems->recorded_categories;
+
+    $entryProgress = $estimatedCount > 0
+
+        ? round(
+            ($recordedCount / $estimatedCount) * 100,
+            2
+        )
+
+        : null;
+
+
+    return (object) [
+
+        'estimated_total' =>
+            $financial->estimated_total,
+
+        'actual_total' =>
+            $financial->actual_total,
+
+        'variance' =>
+            $financial->variance,
+
+        'utilization_percentage' =>
+            $financial->utilization_percentage,
+
+        'actual_count' =>
+            (int) $financial->actual_count,
+
+        'is_finalized' =>
+            (bool) $financial->is_finalized,
+
+        'estimated_categories' =>
+            $estimatedCount,
+
+        'recorded_categories' =>
+            $recordedCount,
+
+        'missing_categories' =>
+            (int) $estimatedItems->missing_categories,
+
+        'pending_estimated_total' =>
+            $estimatedItems->pending_estimated_total,
+
+        'unplanned_categories' =>
+            (int) $unplannedItems->unplanned_categories,
+
+        'unplanned_total' =>
+            $unplannedItems->unplanned_total,
+
+        'entry_progress' =>
+            $entryProgress,
+
+    ];
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Financial Finalization Eligibility
+|--------------------------------------------------------------------------
+*/
+
+function getmsCostFinalizationReadiness(
+    $schedule,
+    $comparison
+): array {
+
+    if ($comparison->is_finalized) {
+
+        return [
+            'ready' => false,
+            'message' =>
+                'Financial records have already been finalized.',
+        ];
+    }
+
+    if ($schedule->status === 'cancelled') {
+
+        return [
+            'ready' => false,
+            'message' =>
+                'Cancelled schedules cannot be financially finalized.',
+        ];
+    }
+
+    if (!in_array(
+        $schedule->status,
+        ['scheduled', 'completed'],
+        true
+    )) {
+
+        return [
+            'ready' => false,
+            'message' =>
+                'This schedule is not eligible for financial finalization.',
+        ];
+    }
+
+    if (
+        $schedule->start_date >
+        now('Asia/Colombo')->toDateString()
+    ) {
+
+        return [
+            'ready' => false,
+            'message' =>
+                'Financial finalization is available from the training start date.',
+        ];
+    }
+
+    if ($comparison->actual_count === 0) {
+
+        return [
+            'ready' => false,
+            'message' =>
+                'Record actual expenditure before finalizing costs.',
+        ];
+    }
+
+    if ($comparison->missing_categories > 0) {
+
+        return [
+            'ready' => false,
+            'message' =>
+                $comparison->missing_categories .
+                ' estimated cost category(s) still require actual cost entries. Enter zero where no expenditure was incurred.',
+        ];
+    }
+
+    return [
+        'ready' => true,
+        'message' =>
+            'All required actual cost entries are available. Financial finalization is permitted.',
+    ];
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Financial Data Fingerprint
+|--------------------------------------------------------------------------
+*/
+
+function getmsCostFingerprint(
+    $scheduleId
+): string {
+
+    $estimatedCosts = DB::table('estimated_costs')
+
+        ->where(
+            'course_schedule_id',
+            $scheduleId
+        )
+
+        ->orderBy('cost_category_id')
+
+        ->get([
+            'cost_category_id',
+            'amount',
+        ])
+
+        ->map(function ($item) {
+
+            return [
+                'category_id' =>
+                    (string) $item->cost_category_id,
+
+                'amount' =>
+                    (string) $item->amount,
+            ];
+
+        })
+
+        ->values()
+
+        ->all();
+
+
+    $actualCosts = DB::table('actual_costs')
+
+        ->where(
+            'course_schedule_id',
+            $scheduleId
+        )
+
+        ->orderBy('cost_category_id')
+
+        ->get([
+            'cost_category_id',
+            'amount',
+        ])
+
+        ->map(function ($item) {
+
+            return [
+                'category_id' =>
+                    (string) $item->cost_category_id,
+
+                'amount' =>
+                    (string) $item->amount,
+            ];
+
+        })
+
+        ->values()
+
+        ->all();
+
+
+    return hash_hmac(
+
+        'sha256',
+
+        json_encode([
+
+            'schedule_id' =>
+                (string) $scheduleId,
+
+            'estimated' =>
+                $estimatedCosts,
+
+            'actual' =>
+                $actualCosts,
+
+        ], JSON_THROW_ON_ERROR),
+
+        config('app.key')
+    );
+}
+
+
+/*
+|--------------------------------------------------------------------------
 | Cost Management Dashboard
 |--------------------------------------------------------------------------
 */
@@ -122,7 +564,14 @@ Route::get('/cost-management', function (
 ) {
 
     $user = getmsCostActor($request);
+return DB::transaction(function () use ($user, $id) {
 
+    $lockedSchedule = DB::table('course_schedules')
+        ->where('id', $id)
+        ->lockForUpdate()
+        ->first();
+
+    abort_unless($lockedSchedule, 404);
     $filters = $request->validate([
 
         'year' =>
@@ -296,7 +745,65 @@ Route::get('/cost-management', function (
                     END
                 ),
                 0
-            ) as not_entered_count
+            ) as not_entered_count,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN $actualExpression >
+                            $estimatedExpression
+                        THEN 1
+                        ELSE 0
+                    END
+                ),
+                0
+            ) as over_budget_count,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN cf.id IS NOT NULL
+                        AND cf.actual_total <
+                            cf.estimated_total
+                        THEN 1
+                        ELSE 0
+                    END
+                ),
+                0
+            ) as finalized_under_budget_count,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN cf.id IS NOT NULL
+                        THEN cf.estimated_total
+                        ELSE 0
+                    END
+                ),
+                0
+            ) as finalized_estimated_total,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN cf.id IS NOT NULL
+                        THEN cf.actual_total
+                        ELSE 0
+                    END
+                ),
+                0
+            ) as finalized_actual_total,
+
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN cf.id IS NOT NULL
+                        THEN cf.variance
+                        ELSE 0
+                    END
+                ),
+                0
+            ) as finalized_variance
         ")
 
         ->first();
@@ -541,21 +1048,61 @@ Route::get('/cost-management/{id}', function (
         ) &&
         $schedule->start_date <= $today;
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | Financial Comparison Data
+    |--------------------------------------------------------------------------
+    */
+
+    $comparison = getmsCostComparison(
+        $schedule->id
+    );
+
+
+    $finalizationReadiness =
+        getmsCostFinalizationReadiness(
+            $schedule,
+            $comparison
+        );
+
+    $costFingerprint =
+        $finalizationReadiness['ready']
+
+            ? getmsCostFingerprint($schedule->id)
+
+            : null;
+
+
     return response()
 
         ->view('costs.show', compact(
+
             'user',
+
             'schedule',
+
             'costItems',
+
             'finalization',
+
             'canEnterActualCosts',
-            'today'
+
+            'today',
+
+            'comparison',
+
+            'finalizationReadiness',
+
+            'costFingerprint'
+
         ))
 
         ->header(
             'Cache-Control',
             'no-store'
         );
+
 
 })->whereNumber('id')
   ->name('costs.show');

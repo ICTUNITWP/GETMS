@@ -494,6 +494,33 @@ function getmsScheduleHasAttendance(
 
 /*
 |--------------------------------------------------------------------------
+| Schedule Financial Lock
+|--------------------------------------------------------------------------
+*/
+
+function getmsScheduleHasFinalizedCosts(
+    $scheduleId,
+    bool $lock = false
+): bool {
+
+    $query = DB::table('cost_finalizations')
+
+        ->where(
+            'course_schedule_id',
+            $scheduleId
+        );
+
+    if ($lock) {
+
+        $query->lockForUpdate();
+    }
+
+    return $query->first() !== null;
+}
+
+
+/*
+|--------------------------------------------------------------------------
 | Edit Course Schedule
 |--------------------------------------------------------------------------
 */
@@ -516,6 +543,18 @@ Route::get('/course-schedules/{id}/edit', function (Request $request, $id) {
         getmsScheduleHasAttendance($schedule->id),
         422,
         'This schedule cannot be edited because attendance has been finalized.'
+    );
+
+    abort_if(
+
+        getmsScheduleHasFinalizedCosts(
+            $schedule->id
+        ),
+
+        422,
+
+        'This schedule cannot be edited because its financial records have been finalized.'
+
     );
 
     $selectedResources = DB::table('schedule_resource_persons')
@@ -576,6 +615,19 @@ Route::put('/course-schedules/{id}', function (Request $request, $id) {
             getmsScheduleHasAttendance($schedule->id),
             422,
             'This schedule cannot be modified because attendance has been finalized.'
+        );
+
+        abort_if(
+
+            getmsScheduleHasFinalizedCosts(
+                $schedule->id,
+                true
+            ),
+
+            422,
+
+            'This schedule cannot be modified because its financial records have been finalized.'
+
         );
 
         $data = getmsValidateSchedule($request, $id);
@@ -667,6 +719,20 @@ Route::post('/course-schedules/{id}/cancel', function (
                 422,
                 'This schedule cannot be cancelled because attendance has been finalized.'
             );
+
+            abort_if(
+
+                getmsScheduleHasFinalizedCosts(
+                    $schedule->id,
+                    true
+                ),
+
+                422,
+
+                'This schedule cannot be cancelled because its financial records have been finalized.'
+
+            );
+
 
             /*
              * Find all active enrollments belonging

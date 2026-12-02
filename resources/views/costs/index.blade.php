@@ -236,6 +236,39 @@
 
     </div>
 
+    <div class="cost-summary-card">
+
+        <span class="cost-summary-label">
+
+            Over Budget Schedules
+
+        </span>
+
+        <h2 style="color:#DC2626;">
+
+            {{ $summary->over_budget_count }}
+
+        </h2>
+
+    </div>
+
+
+    <div class="cost-summary-card">
+
+        <span class="cost-summary-label">
+
+            Finalized Under Budget
+
+        </span>
+
+        <h2 style="color:#15803D;">
+
+            {{ $summary->finalized_under_budget_count }}
+
+        </h2>
+
+    </div>
+
 </div>
 
 
@@ -252,6 +285,144 @@
 
 </div>
 
+
+{{-- Finalized Financial Performance --}}
+
+<div class="card">
+
+    <h2>Finalized Financial Performance</h2>
+
+    <p class="muted">
+
+        Confirmed financial totals from
+        finalized schedules only.
+
+    </p>
+
+
+    <div class="cost-summary"
+         style="margin-bottom:0;">
+
+        <div class="cost-summary-card">
+
+            <span class="cost-summary-label">
+
+                Finalized Estimated Total
+
+            </span>
+
+            <h2 style="color:#087E8B;">
+
+                Rs. {{ number_format(
+                    $summary->finalized_estimated_total,
+                    2
+                ) }}
+
+            </h2>
+
+        </div>
+
+
+        <div class="cost-summary-card">
+
+            <span class="cost-summary-label">
+
+                Finalized Actual Total
+
+            </span>
+
+            <h2 style="color:#0F4C5C;">
+
+                Rs. {{ number_format(
+                    $summary->finalized_actual_total,
+                    2
+                ) }}
+
+            </h2>
+
+        </div>
+
+
+        <div class="cost-summary-card">
+
+            <span class="cost-summary-label">
+
+                Finalized Cost Variance
+
+            </span>
+
+            @if($summary->finalized_count > 0)
+
+                <h2 class="{{
+
+                    $summary->finalized_variance > 0
+
+                        ? 'cost-over-budget'
+
+                        : (
+
+                            $summary->finalized_variance < 0
+
+                                ? 'cost-under-budget'
+
+                                : 'cost-neutral'
+
+                        )
+
+                }}">
+
+                    {{
+                        $summary->finalized_variance > 0
+                            ? '+'
+                            : ''
+                    }}
+
+                    Rs. {{ number_format(
+                        $summary->finalized_variance,
+                        2
+                    ) }}
+
+                </h2>
+
+                <p class="muted">
+
+                    @if($summary->finalized_variance > 0)
+
+                        Net Over Budget
+
+                    @elseif($summary->finalized_variance < 0)
+
+                        Net Under Budget
+
+                    @else
+
+                        On Budget
+
+                    @endif
+
+                </p>
+
+            @else
+
+                <h2 class="cost-neutral">
+
+                    N/A
+
+                </h2>
+
+                <p class="muted">
+
+                    No finalized schedules.
+
+                </p>
+
+            @endif
+
+        </div>
+
+    </div>
+
+</div>
 
 {{-- Filters --}}
 

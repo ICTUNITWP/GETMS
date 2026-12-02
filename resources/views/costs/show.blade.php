@@ -398,6 +398,7 @@
 
 @endif
 
+@include('costs.partials.comparison')
 
 {{-- Category-wise Cost Details --}}
 
@@ -771,27 +772,119 @@
 </div>
 
 
+
 {{-- Financial Finalization --}}
+
+<style>
+
+    .finalization-summary {
+        display: grid;
+        grid-template-columns:
+            repeat(auto-fit, minmax(190px, 1fr));
+        gap: 15px;
+        margin: 20px 0;
+    }
+
+    .finalization-summary-item {
+        background: #F6F9FB;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 16px;
+    }
+
+    .finalization-summary-item h2 {
+        margin: 10px 0 0;
+        overflow-wrap: anywhere;
+    }
+
+    .finalization-warning {
+        background: #FFFBEB;
+        border: 1px solid #FDE68A;
+        color: #92400E;
+        padding: 16px;
+        border-radius: 8px;
+        margin: 16px 0;
+    }
+
+    .finalization-danger {
+        background: #FEF2F2;
+        border: 1px solid #FECACA;
+        color: #991B1B;
+        padding: 16px;
+        border-radius: 8px;
+        margin: 16px 0;
+    }
+
+    .finalization-success {
+        background: #E7F5F4;
+        border: 1px solid #B8DEDA;
+        color: #0F4C5C;
+        padding: 18px;
+        border-radius: 8px;
+        margin: 16px 0;
+    }
+
+    .finalization-confirmation {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 12px 0;
+    }
+
+    .finalization-confirmation input {
+        width: 18px;
+        height: 18px;
+        flex-shrink: 0;
+        margin-top: 3px;
+    }
+
+    .finalization-confirmation label {
+        margin: 0;
+        line-height: 1.6;
+    }
+
+    .finalization-button {
+        background: #087E8B;
+        color: #FFFFFF;
+        padding: 12px 22px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 600;
+        margin-top: 18px;
+    }
+
+    .finalization-button:disabled {
+        background: #CBD5E1;
+        color: #64748B;
+        cursor: not-allowed;
+    }
+
+</style>
+
 
 <div class="card">
 
-    <h2>Cost Finalization</h2>
+    <h2>Financial Finalization</h2>
+
 
     @if($finalization)
 
-        <div class="cost-locked">
+        {{-- Finalized Financial Records --}}
+
+        <div class="finalization-success">
 
             <h3 style="margin-top:0;">
 
-                Costs Finalized
+                Financial Records Finalized
 
             </h3>
 
             <p>
 
-                <strong>Finalized By:</strong>
-
-                {{ $finalization->finalized_by_name }}
+                Estimated and actual expenditure
+                records are permanently locked
+                through the application.
 
             </p>
 
@@ -799,72 +892,595 @@
 
                 <strong>Finalized At:</strong>
 
-                {{ $finalization->finalized_at }}
+                {{ \Carbon\Carbon::parse(
+                    $finalization->finalized_at,
+                    config('app.timezone')
+                )->timezone(
+                    'Asia/Colombo'
+                )->format('Y-m-d h:i A') }}
 
             </p>
 
             <p>
 
-                <strong>Final Estimated Total:</strong>
+                <strong>Finalized By:</strong>
 
-                Rs. {{ number_format(
-                    $finalization->estimated_total,
-                    2
-                ) }}
-
-            </p>
-
-            <p>
-
-                <strong>Final Actual Total:</strong>
-
-                Rs. {{ number_format(
-                    $finalization->actual_total,
-                    2
-                ) }}
-
-            </p>
-
-            <p>
-
-                <strong>Final Variance:</strong>
-
-                Rs. {{ number_format(
-                    $finalization->variance,
-                    2
-                ) }}
+                {{ $finalization->finalized_by_name
+                    ?? ('Officer ID: ' .
+                        $finalization->finalized_by) }}
 
             </p>
 
         </div>
 
 
-    @else
+        <div class="finalization-summary">
 
-        <p class="muted">
+            <div class="finalization-summary-item">
 
-            Financial finalization will lock the
-            estimated and actual cost records.
+                <span class="muted">
 
-        </p>
+                    Final Estimated Total
+
+                </span>
+
+                <h2 style="color:#087E8B;">
+
+                    Rs. {{ number_format(
+                        $finalization->estimated_total,
+                        2
+                    ) }}
+
+                </h2>
+
+            </div>
+
+
+            <div class="finalization-summary-item">
+
+                <span class="muted">
+
+                    Final Actual Total
+
+                </span>
+
+                <h2 style="color:#0F4C5C;">
+
+                    Rs. {{ number_format(
+                        $finalization->actual_total,
+                        2
+                    ) }}
+
+                </h2>
+
+            </div>
+
+
+            <div class="finalization-summary-item">
+
+                <span class="muted">
+
+                    Final Cost Variance
+
+                </span>
+
+                <h2 style="color:{{
+
+                    $finalization->variance > 0
+
+                        ? '#DC2626'
+
+                        : (
+
+                            $finalization->variance < 0
+
+                                ? '#15803D'
+
+                                : '#64748B'
+
+                        )
+
+                }};">
+
+                    {{ $finalization->variance > 0
+                        ? '+'
+                        : '' }}
+
+                    Rs. {{ number_format(
+                        $finalization->variance,
+                        2
+                    ) }}
+
+                </h2>
+
+                <p class="muted">
+
+                    @if($finalization->variance > 0)
+
+                        Over Budget
+
+                    @elseif($finalization->variance < 0)
+
+                        Under Budget
+
+                    @else
+
+                        On Budget
+
+                    @endif
+
+                </p>
+
+            </div>
+
+        </div>
+
 
         <button type="button"
-                class="cost-action-disabled"
+
+                class="finalization-button"
+
+                disabled>
+
+            Costs Finalized
+
+        </button>
+
+
+    @elseif(!$finalizationReadiness['ready'])
+
+        {{-- Finalization Not Available --}}
+
+        <div class="finalization-warning">
+
+            <strong>
+
+                Financial Finalization Not Available
+
+            </strong>
+
+            <p>
+
+                {{ $finalizationReadiness['message'] }}
+
+            </p>
+
+        </div>
+
+
+        @if($canEnterActualCosts)
+
+            <a href="{{ route(
+                'costs.edit',
+                $schedule->id
+            ) }}"
+
+               class="btn">
+
+                Review Actual Costs
+
+            </a>
+
+        @endif
+
+
+        <button type="button"
+
+                class="finalization-button"
+
                 disabled>
 
             Finalize Costs
 
         </button>
 
-        <p class="muted">
 
-            Financial finalization functionality
-            will be implemented in Phase 06.5.
+    @else
 
-        </p>
+        {{-- Financial Finalization Available --}}
+
+        <div class="finalization-success">
+
+            <strong>
+
+                Ready for Financial Finalization
+
+            </strong>
+
+            <p>
+
+                {{ $finalizationReadiness['message'] }}
+
+            </p>
+
+            <p>
+
+                Recorded estimated categories:
+
+                <strong>
+
+                    {{ $comparison->recorded_categories }}
+
+                    /
+
+                    {{ $comparison->estimated_categories }}
+
+                </strong>
+
+            </p>
+
+        </div>
+
+
+        <div class="finalization-summary">
+
+            <div class="finalization-summary-item">
+
+                <span class="muted">
+
+                    Estimated Total
+
+                </span>
+
+                <h2 style="color:#087E8B;">
+
+                    Rs. {{ number_format(
+                        $comparison->estimated_total,
+                        2
+                    ) }}
+
+                </h2>
+
+            </div>
+
+
+            <div class="finalization-summary-item">
+
+                <span class="muted">
+
+                    Actual Total
+
+                </span>
+
+                <h2 style="color:#0F4C5C;">
+
+                    Rs. {{ number_format(
+                        $comparison->actual_total,
+                        2
+                    ) }}
+
+                </h2>
+
+            </div>
+
+
+            <div class="finalization-summary-item">
+
+                <span class="muted">
+
+                    Cost Variance
+
+                </span>
+
+                <h2 style="color:{{
+
+                    $comparison->variance > 0
+
+                        ? '#DC2626'
+
+                        : '#64748B'
+
+                }};">
+
+                    {{ $comparison->variance > 0
+                        ? '+'
+                        : '' }}
+
+                    Rs. {{ number_format(
+                        $comparison->variance,
+                        2
+                    ) }}
+
+                </h2>
+
+            </div>
+
+        </div>
+
+
+        @if($schedule->status !== 'completed')
+
+            <div class="finalization-warning">
+
+                <strong>
+
+                    Training Not Yet Marked Completed
+
+                </strong>
+
+                <p>
+
+                    Financial finalization is permitted
+                    before operational course completion.
+
+                    However, additional expenditure
+                    cannot be recorded after financial
+                    finalization.
+
+                </p>
+
+            </div>
+
+        @endif
+
+
+        <div class="finalization-danger">
+
+            <strong>
+
+                Important — Permanent Financial Lock
+
+            </strong>
+
+            <p>
+
+                Once finalized, estimated and actual
+                expenditure records cannot be changed.
+
+                Review all amounts and additional
+                expenditure before proceeding.
+
+            </p>
+
+        </div>
+
+
+        <form method="POST"
+
+              id="costFinalizationForm"
+
+              action="{{ route(
+                  'costs.finalize',
+                  $schedule->id
+              ) }}">
+
+            @csrf
+
+
+            <input type="hidden"
+
+                   name="cost_fingerprint"
+
+                   value="{{ $costFingerprint }}">
+
+
+            @if($comparison->variance > 0)
+
+                <div class="finalization-warning">
+
+                    <strong>
+
+                        Over-Budget Expenditure
+
+                    </strong>
+
+                    <p>
+
+                        Actual expenditure exceeds the
+                        estimated budget by
+
+                        <strong>
+
+                            Rs. {{ number_format(
+                                $comparison->variance,
+                                2
+                            ) }}
+
+                        </strong>.
+
+                    </p>
+
+                    <p>
+
+                        Financial finalization is still
+                        permitted.
+
+                    </p>
+
+                    <div class="finalization-confirmation">
+
+                        <input type="checkbox"
+
+                               id="confirmOverBudget"
+
+                               name="confirm_over_budget"
+
+                               value="1"
+
+                               required>
+
+
+                        <label for="confirmOverBudget">
+
+                            I acknowledge that the actual
+                            expenditure exceeds the
+                            estimated budget.
+
+                        </label>
+
+                    </div>
+
+                </div>
+
+            @endif
+
+
+            <div class="finalization-confirmation">
+
+                <input type="checkbox"
+
+                       id="confirmFinalization"
+
+                       name="confirm_finalization"
+
+                       value="1"
+
+                       required>
+
+
+                <label for="confirmFinalization">
+
+                    I confirm that all expenditure
+                    records have been reviewed and
+                    are correct.
+
+                    I understand that financial
+                    records cannot be modified
+                    after finalization.
+
+                </label>
+
+            </div>
+
+
+            <button type="submit"
+
+                    id="finalizeCostsButton"
+
+                    class="finalization-button"
+
+                    disabled>
+
+                Finalize Costs
+
+            </button>
+
+        </form>
+
+
+        <script>
+
+            document.addEventListener(
+                'DOMContentLoaded',
+                function () {
+
+                    const form =
+                        document.getElementById(
+                            'costFinalizationForm'
+                        );
+
+                    const confirmation =
+                        document.getElementById(
+                            'confirmFinalization'
+                        );
+
+                    const overBudgetConfirmation =
+                        document.getElementById(
+                            'confirmOverBudget'
+                        );
+
+                    const button =
+                        document.getElementById(
+                            'finalizeCostsButton'
+                        );
+
+                    let submitting = false;
+
+
+                    function updateButton() {
+
+                        const confirmed =
+                            confirmation.checked;
+
+                        const overBudgetConfirmed =
+                            !overBudgetConfirmation ||
+                            overBudgetConfirmation.checked;
+
+                        button.disabled =
+
+                            !confirmed ||
+
+                            !overBudgetConfirmed ||
+
+                            submitting;
+                    }
+
+
+                    confirmation.addEventListener(
+                        'change',
+                        updateButton
+                    );
+
+
+                    if (overBudgetConfirmation) {
+
+                        overBudgetConfirmation
+                            .addEventListener(
+                                'change',
+                                updateButton
+                            );
+                    }
+
+
+                    form.addEventListener(
+                        'submit',
+                        function (event) {
+
+                            if (
+                                submitting ||
+                                !confirmation.checked ||
+                                (
+                                    overBudgetConfirmation &&
+                                    !overBudgetConfirmation.checked
+                                )
+                            ) {
+
+                                event.preventDefault();
+
+                                return;
+                            }
+
+
+                            const accepted = confirm(
+
+                                'Finalize financial records? ' +
+
+                                'This action cannot be reversed ' +
+
+                                'through the application.'
+
+                            );
+
+
+                            if (!accepted) {
+
+                                event.preventDefault();
+
+                                return;
+                            }
+
+
+                            submitting = true;
+
+                            button.disabled = true;
+
+                            button.textContent =
+                                'Finalizing Costs...';
+
+                        }
+                    );
+
+
+                    updateButton();
+
+                }
+            );
+
+        </script>
 
     @endif
 
 </div>
+
 
 @endsection
