@@ -236,6 +236,13 @@
 
     </a>
 
+    <a href="{{ route('costs.index') }}"
+    class="{{ request()->routeIs('costs.*') ? 'active' : '' }}">
+
+        Cost Management
+
+    </a>
+
     <form method="POST" action="/logout">
 
         @csrf

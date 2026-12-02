@@ -35,6 +35,10 @@
                             Attendance Management
                         </a>
 
+                        <a href="{{ route('costs.index') }}">
+                            Cost Management
+                        </a>
+
                     @endif
 
                     <form method="POST" action="/logout">

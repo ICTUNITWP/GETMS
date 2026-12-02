@@ -136,6 +136,10 @@
                 Attendance Management
             </a>
 
+            <a href="{{ route('costs.index') }}">
+                Cost Management
+            </a>
+
         @endif
 
         @if($user->role === 'office_coordinator')
