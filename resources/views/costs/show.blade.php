@@ -5,6 +5,20 @@
 
 @section('content')
 
+<div style="margin-bottom:16px;">
+
+    <a href="{{ route(
+        'costs.history',
+        $schedule->id
+    ) }}"
+       class="btn btn-secondary">
+
+        View Cost Change History
+
+    </a>
+
+</div>
+
 <style>
 
     .cost-detail-grid {
@@ -1482,5 +1496,55 @@
 
 </div>
 
+
+@if($snapshotIntegrity['applicable'])
+
+    <div class="card">
+
+        <h2>Financial Integrity Verification</h2>
+
+        @if($snapshotIntegrity['valid'])
+
+            <div style="
+                background:#E7F5F4;
+                color:#0F4C5C;
+                padding:16px;
+                border-radius:8px;
+            ">
+
+                <strong>Financial Totals Verified</strong>
+
+                <p>
+
+                    {{ $snapshotIntegrity['message'] }}
+
+                </p>
+
+            </div>
+
+        @else
+
+            <div style="
+                background:#FEF2F2;
+                color:#991B1B;
+                padding:16px;
+                border-radius:8px;
+            ">
+
+                <strong>Financial Integrity Warning</strong>
+
+                <p>
+
+                    {{ $snapshotIntegrity['message'] }}
+
+                </p>
+
+            </div>
+
+        @endif
+
+    </div>
+
+@endif
 
 @endsection

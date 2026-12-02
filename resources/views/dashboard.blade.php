@@ -192,6 +192,194 @@
 
     </div>
 
+
+    @if(
+        $user->role === 'ptr_officer' &&
+        isset($financialSummary)
+    )
+
+        <style>
+
+            .financial-grid {
+
+                display: grid;
+
+                grid-template-columns:
+                    repeat(auto-fit, minmax(210px, 1fr));
+
+                gap: 16px;
+
+                margin-top: 20px;
+
+            }
+
+            .financial-card {
+
+                background: #FFFFFF;
+
+                padding: 22px;
+
+                border: 1px solid #E2E8F0;
+
+                border-radius: 10px;
+
+                border-top: 4px solid #087E8B;
+
+            }
+
+            .financial-card h2 {
+
+                margin-bottom: 0;
+
+                overflow-wrap: anywhere;
+
+            }
+
+        </style>
+
+
+        <section style="margin-top:30px;">
+
+            <h2>
+
+                Financial Overview — {{ $financialYear }}
+
+            </h2>
+
+            <p class="muted">
+
+                Current training year financial information.
+
+                Cancelled schedules are excluded.
+
+            </p>
+
+
+            <div class="financial-grid">
+
+                <div class="financial-card">
+
+                    <span class="muted">
+                        Estimated Budget
+                    </span>
+
+                    <h2 style="color:#087E8B;">
+
+                        Rs. {{ number_format(
+                            $financialSummary->estimated_total,
+                            2
+                        ) }}
+
+                    </h2>
+
+                </div>
+
+
+                <div class="financial-card">
+
+                    <span class="muted">
+                        Recorded Actual Expenditure
+                    </span>
+
+                    <h2>
+
+                        Rs. {{ number_format(
+                            $financialSummary->actual_total,
+                            2
+                        ) }}
+
+                    </h2>
+
+                </div>
+
+
+                <div class="financial-card">
+
+                    <span class="muted">
+                        Finalized Expenditure
+                    </span>
+
+                    <h2 style="color:#15803D;">
+
+                        Rs. {{ number_format(
+                            $financialSummary->finalized_actual_total,
+                            2
+                        ) }}
+
+                    </h2>
+
+                </div>
+
+
+                <div class="financial-card">
+
+                    <span class="muted">
+                        Finalized Schedules
+                    </span>
+
+                    <h2 style="color:#15803D;">
+
+                        {{ $financialSummary->finalized_count }}
+
+                    </h2>
+
+                </div>
+
+
+                <div class="financial-card">
+
+                    <span class="muted">
+                        Pending Financial Finalization
+                    </span>
+
+                    <h2 style="color:#B45309;">
+
+                        {{ $financialSummary->pending_count }}
+
+                    </h2>
+
+                </div>
+
+
+                <div class="financial-card">
+
+                    <span class="muted">
+                        Over-Budget Schedules
+                    </span>
+
+                    <h2 style="color:#DC2626;">
+
+                        {{ $financialSummary->over_budget_count }}
+
+                    </h2>
+
+                </div>
+
+            </div>
+
+
+            <p style="margin-top:20px;">
+
+                <a href="{{ route('costs.index') }}"
+                style="
+                    display:inline-block;
+                    background:#087E8B;
+                    color:#FFFFFF;
+                    padding:12px 20px;
+                    border-radius:6px;
+                    text-decoration:none;
+                ">
+
+                    Open Cost Management
+
+                </a>
+
+            </p>
+
+        </section>
+
+    @endif
+
 </main>
 
 </body>

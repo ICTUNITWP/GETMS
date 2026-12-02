@@ -145,23 +145,41 @@ Route::get('/course-schedules', function (Request $request) {
 
     $user = getmsSchedulingActor($request);
 
-    $schedules = DB::table('course_schedules as cs')
-        ->join('course_offerings as co', 'co.id', '=', 'cs.course_offering_id')
-        ->join('courses as c', 'c.id', '=', 'co.course_id')
-        ->join('training_years as ty', 'ty.id', '=', 'co.training_year_id')
+
+    $schedules = getmsCostScheduleQuery()
+
         ->select(
             'cs.*',
             'c.name as course_name',
-            'ty.year'
+            'ty.year',
+            'cf.id as finalization_id'
         )
-        ->selectSub(
-            DB::table('estimated_costs as ec')
-                ->selectRaw('COALESCE(SUM(ec.amount), 0)')
-                ->whereColumn('ec.course_schedule_id', 'cs.id'),
-            'estimated_total'
-        )
+
+        ->selectRaw('
+
+            COALESCE(
+                cf.estimated_total,
+                ec.estimated_total,
+                0
+            ) as estimated_total,
+
+            COALESCE(
+                cf.actual_total,
+                ac.actual_total,
+                0
+            ) as actual_total,
+
+            COALESCE(
+                ac.actual_count,
+                0
+            ) as actual_count
+
+        ')
+
         ->orderByDesc('cs.start_date')
+
         ->get();
+
 
     return view('scheduling.index', compact(
         'user',

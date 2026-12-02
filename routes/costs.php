@@ -1,9 +1,9 @@
-
 <?php
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /*
 |--------------------------------------------------------------------------
@@ -564,14 +564,6 @@ Route::get('/cost-management', function (
 ) {
 
     $user = getmsCostActor($request);
-return DB::transaction(function () use ($user, $id) {
-
-    $lockedSchedule = DB::table('course_schedules')
-        ->where('id', $id)
-        ->lockForUpdate()
-        ->first();
-
-    abort_unless($lockedSchedule, 404);
     $filters = $request->validate([
 
         'year' =>
@@ -880,6 +872,15 @@ Route::get('/cost-management/{id}', function (
 
     $user = getmsCostActor($request);
 
+    return DB::transaction(function () use ($user, $id) {
+
+    $lockedSchedule = DB::table('course_schedules')
+        ->where('id', $id)
+        ->lockForUpdate()
+        ->first();
+
+    abort_unless($lockedSchedule, 404);
+
     $schedule = getmsCostScheduleQuery()
 
         ->where('cs.id', $id)
@@ -1104,5 +1105,286 @@ Route::get('/cost-management/{id}', function (
         );
 
 
+    }, 3);
 })->whereNumber('id')
   ->name('costs.show');
+
+/* Actual cost entry: all financial writers lock the schedule first. */
+function getmsValidateActualCostEntry($scheduleId, bool $lock = false)
+{
+    $query = DB::table('course_schedules')->where('id', $scheduleId);
+    if ($lock) $query->lockForUpdate();
+    $schedule = $query->first();
+    abort_unless($schedule, 404);
+    abort_unless(in_array($schedule->status, ['scheduled', 'completed'], true), 422, 'Schedule is not eligible for actual cost entry.');
+    abort_if($schedule->start_date > now('Asia/Colombo')->toDateString(), 422, 'Actual cost entry is available from the training start date.');
+    abort_if(getmsScheduleHasFinalizedCosts($scheduleId, $lock), 422, 'Actual costs have already been finalized.');
+    return $schedule;
+}
+
+function getmsActualCostCategories($id)
+{
+    return DB::table('cost_categories as cc')
+        ->leftJoin('estimated_costs as ec', function ($join) use ($id) {
+            $join->on('ec.cost_category_id', '=', 'cc.id')->where('ec.course_schedule_id', $id);
+        })
+        ->leftJoin('actual_costs as ac', function ($join) use ($id) {
+            $join->on('ac.cost_category_id', '=', 'cc.id')->where('ac.course_schedule_id', $id);
+        })
+        ->where(function ($q) {
+            $q->where('cc.active', true)->orWhereNotNull('ec.id')->orWhereNotNull('ac.id');
+        })
+        ->select('cc.id', 'cc.name', 'ec.amount as estimated_amount', 'ac.amount as actual_amount')
+        ->orderBy('cc.name')->get();
+}
+
+Route::get('/cost-management/{id}/edit', function (Request $request, $id) {
+    $user = getmsCostActor($request);
+    return DB::transaction(function () use ($user, $id) {
+        $schedule = getmsValidateActualCostEntry($id, true);
+        $categories = getmsActualCostCategories($id);
+        $costFingerprint = getmsCostFingerprint($id);
+        return response()->view('costs.edit', compact('user', 'schedule', 'categories', 'costFingerprint'))->header('Cache-Control', 'no-store');
+    }, 3);
+})->whereNumber('id')->name('costs.edit');
+
+Route::post('/cost-management/{id}/save', function (Request $request, $id) {
+    $user = getmsCostActor($request);
+    $data = $request->validate([
+        'actual_costs' => 'required|array',
+        'actual_costs.*' => ['nullable', 'regex:/\A[0-9]{1,13}(?:\.[0-9]{1,2})?\z/'],
+        'cost_fingerprint' => ['required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
+    ]);
+    DB::transaction(function () use ($id, $user, $data) {
+        getmsValidateActualCostEntry($id, true);
+        if (!hash_equals(getmsCostFingerprint($id), $data['cost_fingerprint'])) {
+            throw ValidationException::withMessages(['actual_costs' => 'Costs have changed. Reload and review the latest amounts.']);
+        }
+        $allowed = getmsActualCostCategories($id)->keyBy('id');
+        $now = now();
+        foreach ($data['actual_costs'] as $categoryId => $amount) {
+            if (!$allowed->has($categoryId)) {
+                throw ValidationException::withMessages(['actual_costs' => 'Invalid cost category.']);
+            }
+            // Blank entries leave existing records unchanged. Explicit zero is saved.
+            if ($amount === null || $amount === '') continue;
+            $existing = DB::table('actual_costs')->where('course_schedule_id', $id)->where('cost_category_id', $categoryId)->lockForUpdate()->first();
+            if ($existing) {
+                DB::table('actual_costs')->where('id', $existing->id)->update(['amount' => $amount, 'updated_by' => $user->id, 'updated_at' => $now]);
+            } else {
+                DB::table('actual_costs')->insert(['course_schedule_id' => $id, 'cost_category_id' => $categoryId, 'amount' => $amount, 'created_by' => $user->id, 'updated_by' => $user->id, 'created_at' => $now, 'updated_at' => $now]);
+            }
+        }
+        getmsScheduleAudit($user, 'save_actual_costs', 'course_schedule', $id);
+    }, 3);
+    return redirect()->route('costs.show', $id)->with('message', 'Actual costs saved successfully.');
+})->whereNumber('id')->name('costs.save');
+
+Route::post('/cost-management/{id}/finalize', function (Request $request, $id) {
+    $user = getmsCostActor($request);
+    $data = $request->validate([
+        'confirm_finalization' => 'required|accepted',
+        'confirm_over_budget' => 'sometimes|accepted',
+        'cost_fingerprint' => ['required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
+    ]);
+    DB::transaction(function () use ($id, $user, $data) {
+        $schedule = getmsValidateActualCostEntry($id, true);
+        foreach (['estimated_costs', 'actual_costs'] as $table) {
+            DB::table($table)->where('course_schedule_id', $id)->orderBy('id')->lockForUpdate()->get();
+        }
+        $comparison = getmsCostComparison($id);
+        $readiness = getmsCostFinalizationReadiness($schedule, $comparison);
+        if (!$readiness['ready']) throw ValidationException::withMessages(['finalization' => $readiness['message']]);
+        if (!hash_equals(getmsCostFingerprint($id), $data['cost_fingerprint'])) {
+            throw ValidationException::withMessages(['finalization' => 'Financial records have changed. Reload and review the latest amounts.']);
+        }
+        if ($comparison->variance > 0 && !isset($data['confirm_over_budget'])) {
+            throw ValidationException::withMessages(['confirm_over_budget' => 'Acknowledge the over-budget expenditure.']);
+        }
+        $valid = DB::selectOne('SELECT (CAST(? AS DECIMAL(65,2)) BETWEEN 0 AND 9999999999999999.99 AND CAST(? AS DECIMAL(65,2)) BETWEEN 0 AND 9999999999999999.99) AS valid_totals', [$comparison->estimated_total, $comparison->actual_total]);
+        if (!$valid->valid_totals) throw ValidationException::withMessages(['finalization' => 'Financial totals exceed the supported amount range.']);
+        $now = now();
+        $finalizationId = DB::table('cost_finalizations')->insertGetId([
+            'course_schedule_id' => $id,
+            'estimated_total' => $comparison->estimated_total,
+            'actual_total' => $comparison->actual_total,
+            'finalized_by' => $user->id,
+            'finalized_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        getmsScheduleAudit($user, 'finalize', 'cost_finalization', $finalizationId);
+    }, 3);
+    return redirect()->route('costs.show', $id)->with('message', 'Financial records finalized successfully. Estimated and actual costs are now locked.');
+})->whereNumber('id')->name('costs.finalize');
+
+
+/*
+|--------------------------------------------------------------------------
+| Actual Cost Change History
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/cost-management/{id}/history', function (
+    Request $request,
+    $id
+) {
+
+    $user = getmsCostActor($request);
+
+    $schedule = getmsCostScheduleQuery()
+
+        ->where('cs.id', $id)
+
+        ->select(
+            'cs.*',
+            'c.name as course_name',
+            'ty.year'
+        )
+
+        ->first();
+
+    abort_unless($schedule, 404);
+
+
+    $histories = DB::table(
+        'actual_cost_histories as ach'
+    )
+
+        ->join(
+            'actual_costs as ac',
+            'ac.id',
+            '=',
+            'ach.actual_cost_id'
+        )
+
+        ->join(
+            'cost_categories as cc',
+            'cc.id',
+            '=',
+            'ac.cost_category_id'
+        )
+
+        ->join(
+            'users as u',
+            'u.id',
+            '=',
+            'ach.changed_by'
+        )
+
+        ->where(
+            'ac.course_schedule_id',
+            $id
+        )
+
+        ->select(
+            'ach.*',
+            'cc.name as category_name',
+            'u.name as officer_name'
+        )
+
+        ->orderByDesc('ach.changed_at')
+
+        ->orderByDesc('ach.id')
+
+        ->paginate(20);
+
+
+    return response()
+
+        ->view('costs.history', compact(
+
+            'user',
+
+            'schedule',
+
+            'histories'
+
+        ))
+
+        ->header(
+            'Cache-Control',
+            'no-store'
+        );
+
+})->whereNumber('id')
+  ->name('costs.history');
+
+
+/*
+|--------------------------------------------------------------------------
+| PTR Dashboard Financial Summary
+|--------------------------------------------------------------------------
+*/
+
+function getmsDashboardCostSummary($year): object
+{
+    return getmsCostScheduleQuery()
+
+        ->where('ty.year', $year)
+
+        ->where('cs.status', '!=', 'cancelled')
+
+        ->selectRaw('
+
+            COUNT(*) as total_schedules,
+
+            COUNT(cf.id) as finalized_count,
+
+            COUNT(*) - COUNT(cf.id)
+                as pending_count,
+
+            COALESCE(
+                SUM(
+                    COALESCE(
+                        cf.estimated_total,
+                        ec.estimated_total,
+                        0
+                    )
+                ),
+                0
+            ) as estimated_total,
+
+            COALESCE(
+                SUM(
+                    COALESCE(
+                        cf.actual_total,
+                        ac.actual_total,
+                        0
+                    )
+                ),
+                0
+            ) as actual_total,
+
+            COALESCE(
+                SUM(cf.actual_total),
+                0
+            ) as finalized_actual_total,
+
+            COALESCE(
+                SUM(
+                    CASE
+
+                        WHEN COALESCE(
+                            cf.actual_total,
+                            ac.actual_total,
+                            0
+                        ) > COALESCE(
+                            cf.estimated_total,
+                            ec.estimated_total,
+                            0
+                        )
+
+                        THEN 1
+
+                        ELSE 0
+
+                    END
+                ),
+                0
+            ) as over_budget_count
+
+        ')
+
+        ->first();
+}
