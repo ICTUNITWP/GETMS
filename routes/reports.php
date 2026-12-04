@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /*
 |--------------------------------------------------------------------------
@@ -163,7 +165,7 @@ function getmsReportTypes(): array
 
             'date_basis' => 'Training day date',
 
-            'available' => reue,
+            'available' => true,
 
             'phase' => '07.4',
 
@@ -214,7 +216,7 @@ function getmsReportTypes(): array
 
             'date_basis' => 'Schedule start date',
 
-            'available' => false,
+            'available' => true,
 
             'phase' => '07.5',
 
@@ -235,7 +237,7 @@ function getmsReportTypes(): array
 
             'date_basis' => 'Not applicable',
 
-            'available' => false,
+            'available' => true,
 
             'phase' => '07.6',
 
@@ -256,7 +258,7 @@ function getmsReportTypes(): array
 
             'date_basis' => 'Training year',
 
-            'available' => false,
+            'available' => true,
 
             'phase' => '07.6',
 
@@ -2118,6 +2120,1622 @@ function getmsCourseCompletionReport(
 }
 
 
+
+/*
+|--------------------------------------------------------------------------
+| Financial & Cost Report
+|--------------------------------------------------------------------------
+*/
+
+function getmsFinancialCostReport(
+    array $filters
+): array {
+
+    /*
+     * Reuse the existing Cost Management query.
+     */
+
+    $query = getmsCostScheduleQuery();
+
+
+    /*
+     * Apply shared report filters.
+     */
+
+    $query = getmsApplyReportFilters(
+        $query,
+        $filters,
+        [
+            'year' => 'co.training_year_id',
+            'course' => 'co.course_id',
+            'date' => 'cs.start_date',
+        ]
+    );
+
+
+    /*
+     * Financial finalization filter.
+     */
+
+    if (($filters['status'] ?? null) === 'finalized') {
+
+        $query->whereNotNull('cf.id');
+
+    } elseif (
+        ($filters['status'] ?? null)
+        === 'not_finalized'
+    ) {
+
+        $query->whereNull('cf.id');
+
+    }
+
+
+    /*
+     * Use finalized snapshots when available.
+     */
+
+    $estimatedExpression =
+        'COALESCE(
+            cf.estimated_total,
+            ec.estimated_total,
+            0
+        )';
+
+    $actualExpression =
+        'COALESCE(
+            cf.actual_total,
+            ac.actual_total,
+            0
+        )';
+
+    $varianceExpression =
+        "($actualExpression - $estimatedExpression)";
+
+
+    /*
+     * Financial summary for all matching schedules.
+     *
+     * Cancelled schedules remain visible,
+     * but are excluded from operational totals.
+     */
+
+    $summary = (clone $query)
+
+        ->selectRaw("
+
+            COUNT(*) as total_schedules,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status = 'cancelled'
+                THEN 1 ELSE 0 END
+            ), 0) as cancelled_count,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                THEN 1 ELSE 0 END
+            ), 0) as operational_count,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                THEN $estimatedExpression
+                ELSE 0 END
+            ), 0) as estimated_total,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                THEN $actualExpression
+                ELSE 0 END
+            ), 0) as actual_total,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                    AND cf.id IS NOT NULL
+                THEN 1 ELSE 0 END
+            ), 0) as finalized_count,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                    AND cf.id IS NULL
+                THEN 1 ELSE 0 END
+            ), 0) as not_finalized_count,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                    AND cf.id IS NULL
+                    AND COALESCE(ac.actual_count, 0) = 0
+                THEN 1 ELSE 0 END
+            ), 0) as not_entered_count,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                    AND cf.id IS NULL
+                    AND COALESCE(ac.actual_count, 0) > 0
+                THEN 1 ELSE 0 END
+            ), 0) as provisional_count,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                    AND $actualExpression
+                        > $estimatedExpression
+                THEN 1 ELSE 0 END
+            ), 0) as over_budget_count,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                    AND cf.id IS NOT NULL
+                    AND cf.variance < 0
+                THEN 1 ELSE 0 END
+            ), 0) as finalized_under_budget_count,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                    AND cf.id IS NOT NULL
+                    AND cf.variance > 0
+                THEN 1 ELSE 0 END
+            ), 0) as finalized_over_budget_count,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                    AND cf.id IS NOT NULL
+                    AND cf.variance = 0
+                THEN 1 ELSE 0 END
+            ), 0) as finalized_on_budget_count,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                    AND cf.id IS NOT NULL
+                THEN cf.estimated_total
+                ELSE 0 END
+            ), 0) as finalized_estimated_total,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                    AND cf.id IS NOT NULL
+                THEN cf.actual_total
+                ELSE 0 END
+            ), 0) as finalized_actual_total,
+
+            COALESCE(SUM(
+                CASE WHEN cs.status <> 'cancelled'
+                    AND cf.id IS NOT NULL
+                THEN cf.variance
+                ELSE 0 END
+            ), 0) as finalized_variance
+
+        ")
+
+        ->first();
+
+
+    /*
+     * Identify schedules included in the
+     * category-wise expenditure breakdown.
+     */
+
+    $categorySchedules = (clone $query)
+
+        ->where('cs.status', '<>', 'cancelled')
+
+        ->select('cs.id');
+
+
+    /*
+     * Aggregate estimated costs by category.
+     */
+
+    $estimatedCategories = DB::table(
+        'estimated_costs as e'
+    )
+
+        ->whereIn(
+            'e.course_schedule_id',
+            clone $categorySchedules
+        )
+
+        ->groupBy('e.cost_category_id')
+
+        ->select('e.cost_category_id')
+
+        ->selectRaw('
+
+            SUM(e.amount) as estimated_total,
+
+            COUNT(*) as estimated_count
+
+        ');
+
+
+    /*
+     * Aggregate actual costs by category.
+     */
+
+    $actualCategories = DB::table(
+        'actual_costs as a'
+    )
+
+        ->whereIn(
+            'a.course_schedule_id',
+            clone $categorySchedules
+        )
+
+        ->groupBy('a.cost_category_id')
+
+        ->select('a.cost_category_id')
+
+        ->selectRaw('
+
+            SUM(a.amount) as actual_total,
+
+            COUNT(*) as actual_count
+
+        ');
+
+
+    /*
+     * Category-wise financial breakdown.
+     *
+     * Include historical and custom categories.
+     */
+
+    $categories = DB::table(
+        'cost_categories as cc'
+    )
+
+        ->leftJoinSub(
+            $estimatedCategories,
+            'ect',
+            function ($join) {
+
+                $join->on(
+                    'ect.cost_category_id',
+                    '=',
+                    'cc.id'
+                );
+            }
+        )
+
+        ->leftJoinSub(
+            $actualCategories,
+            'act',
+            function ($join) {
+
+                $join->on(
+                    'act.cost_category_id',
+                    '=',
+                    'cc.id'
+                );
+            }
+        )
+
+        ->where(function ($q) {
+
+            $q->whereNotNull(
+                'ect.cost_category_id'
+            )
+
+            ->orWhereNotNull(
+                'act.cost_category_id'
+            );
+
+        })
+
+        ->select(
+
+            'cc.id',
+
+            'cc.name',
+
+            'cc.is_custom',
+
+            'cc.active'
+
+        )
+
+        ->selectRaw('
+
+            COALESCE(
+                ect.estimated_total, 0
+            ) as estimated_total,
+
+            COALESCE(
+                act.actual_total, 0
+            ) as actual_total,
+
+            COALESCE(
+                ect.estimated_count, 0
+            ) as estimated_count,
+
+            COALESCE(
+                act.actual_count, 0
+            ) as actual_count,
+
+            CASE
+                WHEN act.actual_count IS NULL
+                THEN NULL
+                ELSE COALESCE(act.actual_total, 0)
+                    - COALESCE(ect.estimated_total, 0)
+            END as variance
+
+        ')
+
+        ->orderByDesc('actual_total')
+
+        ->orderBy('cc.name')
+
+        ->get();
+
+
+    /*
+     * Check finalized snapshot consistency.
+     */
+
+    $snapshotMismatchCount = (clone $query)
+
+        ->whereNotNull('cf.id')
+
+        ->where(function ($q) {
+
+            $q->whereRaw('
+
+                cf.estimated_total
+                <> COALESCE(ec.estimated_total, 0)
+
+            ')
+
+            ->orWhereRaw('
+
+                cf.actual_total
+                <> COALESCE(ac.actual_total, 0)
+
+            ');
+
+        })
+
+        ->count();
+
+
+    /*
+     * Schedule-wise financial report.
+     */
+
+    $rows = $query
+
+        ->leftJoin(
+            'users as fu',
+            'fu.id',
+            '=',
+            'cf.finalized_by'
+        )
+
+        ->select(
+
+            'cs.id as schedule_id',
+
+            'cs.schedule_code',
+
+            'cs.venue',
+
+            'cs.start_date',
+
+            'cs.end_date',
+
+            'cs.status as schedule_status',
+
+            'c.name as course_name',
+
+            'c.code as course_code',
+
+            'ty.year',
+
+            'cf.id as finalization_id',
+
+            'cf.finalized_at',
+
+            'fu.name as finalized_by_name'
+
+        )
+
+        ->selectRaw("
+
+            $estimatedExpression
+                as estimated_total,
+
+            $actualExpression
+                as actual_total,
+
+            CASE
+                WHEN cf.id IS NULL
+                    AND COALESCE(ac.actual_count, 0) = 0
+                THEN NULL
+                ELSE $varianceExpression
+            END as variance,
+
+            COALESCE(
+                ec.estimated_count, 0
+            ) as estimated_count,
+
+            COALESCE(
+                ac.actual_count, 0
+            ) as actual_count,
+
+            CASE
+                WHEN cf.id IS NOT NULL
+                THEN 'finalized'
+
+                WHEN COALESCE(ac.actual_count, 0) = 0
+                THEN 'not_entered'
+
+                ELSE 'provisional'
+            END as financial_status,
+
+            CASE
+                WHEN cf.id IS NULL
+                    AND COALESCE(ac.actual_count, 0) = 0
+                THEN 'not_entered'
+
+                WHEN $varianceExpression > 0
+                THEN 'over_budget'
+
+                WHEN $varianceExpression < 0
+                THEN 'below_budget'
+
+                ELSE 'on_budget'
+            END as budget_status
+
+        ")
+
+        ->orderByDesc('cs.start_date')
+
+        ->orderByDesc('cs.id')
+
+        ->paginate(20)
+
+        ->withQueryString();
+
+
+    return [
+
+        'summary' => $summary,
+
+        'categories' => $categories,
+
+        'snapshotMismatchCount' =>
+            $snapshotMismatchCount,
+
+        'rows' => $rows,
+
+    ];
+}
+
+
+
+/*
+|--------------------------------------------------------------------------
+| Shared Training Statistics Queries
+|--------------------------------------------------------------------------
+*/
+
+function getmsStatisticsRegistrationQuery(
+    array $filters
+) {
+    $query = DB::table('candidate_registrations as cr');
+
+    $query = getmsApplyReportFilters(
+        $query,
+        $filters,
+        [
+            'year' => 'cr.training_year_id',
+            'office' => 'cr.office_id',
+        ]
+    );
+
+    /*
+     * When a course is selected, count registrations
+     * that contain a request for that course.
+     */
+
+    if (!empty($filters['course'])) {
+
+        $query->whereExists(function ($q) use ($filters) {
+
+            $q->selectRaw('1')
+
+                ->from('candidate_course_requests as ccr')
+
+                ->join(
+                    'course_offerings as co',
+                    'co.id',
+                    '=',
+                    'ccr.course_offering_id'
+                )
+
+                ->whereColumn(
+                    'ccr.registration_id',
+                    'cr.id'
+                )
+
+                ->whereColumn(
+                    'co.training_year_id',
+                    'cr.training_year_id'
+                )
+
+                ->where(
+                    'co.course_id',
+                    $filters['course']
+                );
+
+        });
+    }
+
+    return $query;
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Course Request Statistics Query
+|--------------------------------------------------------------------------
+*/
+
+function getmsStatisticsRequestQuery(
+    array $filters
+) {
+    $query = DB::table('candidate_course_requests as ccr')
+
+        ->join(
+            'candidate_registrations as cr',
+            'cr.id',
+            '=',
+            'ccr.registration_id'
+        )
+
+        ->join(
+            'course_offerings as co',
+            'co.id',
+            '=',
+            'ccr.course_offering_id'
+        )
+
+        ->whereColumn(
+            'co.training_year_id',
+            'cr.training_year_id'
+        );
+
+    return getmsApplyReportFilters(
+        $query,
+        $filters,
+        [
+            'year' => 'cr.training_year_id',
+            'course' => 'co.course_id',
+            'office' => 'cr.office_id',
+        ]
+    );
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Enrollment Statistics Query
+|--------------------------------------------------------------------------
+*/
+
+function getmsStatisticsEnrollmentQuery(
+    array $filters
+) {
+    return getmsStatisticsRequestQuery($filters)
+
+        ->join(
+            'course_enrollments as ce',
+            'ce.candidate_course_request_id',
+            '=',
+            'ccr.id'
+        )
+
+        ->join(
+            'course_schedules as cs',
+            'cs.id',
+            '=',
+            'ce.course_schedule_id'
+        )
+
+        ->whereColumn(
+            'cs.course_offering_id',
+            'co.id'
+        );
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Attendance Statistics Query
+|--------------------------------------------------------------------------
+*/
+
+function getmsStatisticsAttendanceQuery(
+    array $filters
+) {
+    return getmsStatisticsEnrollmentQuery($filters)
+
+        ->join(
+            'attendance_records as ar',
+            'ar.course_enrollment_id',
+            '=',
+            'ce.id'
+        )
+
+        ->join(
+            'attendance_sessions as ats',
+            'ats.id',
+            '=',
+            'ar.attendance_session_id'
+        )
+
+        ->join(
+            'course_schedule_days as csd',
+            'csd.id',
+            '=',
+            'ats.course_schedule_day_id'
+        )
+
+        ->whereColumn(
+            'csd.course_schedule_id',
+            'cs.id'
+        );
+}
+
+
+/*
+|--------------------------------------------------------------------------
+| Shared Attendance Rate
+|--------------------------------------------------------------------------
+*/
+
+function getmsStatisticsAttendanceRate(
+    $present,
+    $total
+): ?float {
+
+    if ($total <= 0) {
+
+        return null;
+
+    }
+
+    return round(
+        ($present / $total) * 100,
+        2
+    );
+}
+
+
+
+/*
+|--------------------------------------------------------------------------
+| Office-wise Training Report
+|--------------------------------------------------------------------------
+*/
+
+function getmsOfficeWiseReport(
+    array $filters
+): array {
+
+    /*
+     * Registration statistics per office.
+     */
+
+    $registrationStats =
+        getmsStatisticsRegistrationQuery($filters)
+
+        ->groupBy('cr.office_id')
+
+        ->select('cr.office_id')
+
+        ->selectRaw("
+
+            COUNT(*) as total_registrations,
+
+            SUM(
+                CASE WHEN cr.status = 'registered'
+                THEN 1 ELSE 0 END
+            ) as registered_count,
+
+            SUM(
+                CASE WHEN cr.status = 'cancelled'
+                THEN 1 ELSE 0 END
+            ) as cancelled_registrations,
+
+            COUNT(DISTINCT CASE
+                WHEN cr.status = 'registered'
+                THEN cr.candidate_id
+            END) as unique_candidates
+
+        ");
+
+
+    /*
+     * Requested course statistics per office.
+     */
+
+    $requestStats =
+        getmsStatisticsRequestQuery($filters)
+
+        ->groupBy('cr.office_id')
+
+        ->select('cr.office_id')
+
+        ->selectRaw("
+
+            COUNT(*) as total_requests,
+
+            SUM(
+                CASE WHEN ccr.status = 'pending_enrollment'
+                THEN 1 ELSE 0 END
+            ) as pending_requests,
+
+            SUM(
+                CASE WHEN ccr.status = 'pool'
+                THEN 1 ELSE 0 END
+            ) as pool_requests,
+
+            SUM(
+                CASE WHEN ccr.status = 'completed'
+                THEN 1 ELSE 0 END
+            ) as completed_requests,
+
+            SUM(
+                CASE WHEN ccr.status = 'expired'
+                THEN 1 ELSE 0 END
+            ) as expired_requests
+
+        ");
+
+
+    /*
+     * Enrollment statistics per office.
+     */
+
+    $enrollmentStats =
+        getmsStatisticsEnrollmentQuery($filters)
+
+        ->groupBy('cr.office_id')
+
+        ->select('cr.office_id')
+
+        ->selectRaw("
+
+            COUNT(*) as total_enrollments,
+
+            COUNT(DISTINCT cr.candidate_id)
+                as enrolled_candidates,
+
+            COUNT(DISTINCT CASE
+                WHEN ce.status = 'completed'
+                THEN cr.candidate_id
+            END) as completed_candidates,
+
+            SUM(
+                CASE WHEN ce.status = 'enrolled'
+                THEN 1 ELSE 0 END
+            ) as enrolled_count,
+
+            SUM(
+                CASE WHEN ce.status = 'completed'
+                THEN 1 ELSE 0 END
+            ) as completed_count,
+
+            SUM(
+                CASE WHEN ce.status = 'absent'
+                THEN 1 ELSE 0 END
+            ) as absent_count,
+
+            SUM(
+                CASE WHEN ce.status = 'pool'
+                THEN 1 ELSE 0 END
+            ) as pool_count,
+
+            SUM(
+                CASE WHEN ce.status = 'cancelled'
+                THEN 1 ELSE 0 END
+            ) as cancelled_count
+
+        ");
+
+
+    /*
+     * Attendance statistics per office.
+     */
+
+    $attendanceStats =
+        getmsStatisticsAttendanceQuery($filters)
+
+        ->groupBy('cr.office_id')
+
+        ->select('cr.office_id')
+
+        ->selectRaw("
+
+            COUNT(*) as attendance_records,
+
+            SUM(
+                CASE WHEN ar.status = 'present'
+                THEN 1 ELSE 0 END
+            ) as present_count,
+
+            SUM(
+                CASE WHEN ar.status = 'absent'
+                THEN 1 ELSE 0 END
+            ) as absent_count
+
+        ");
+
+
+    /*
+     * Combine independently aggregated results.
+     */
+
+    $query = DB::table('offices as o')
+
+        ->leftJoinSub(
+            $registrationStats,
+            'rs',
+            function ($join) {
+                $join->on(
+                    'rs.office_id',
+                    '=',
+                    'o.id'
+                );
+            }
+        )
+
+        ->leftJoinSub(
+            $requestStats,
+            'qs',
+            function ($join) {
+                $join->on(
+                    'qs.office_id',
+                    '=',
+                    'o.id'
+                );
+            }
+        )
+
+        ->leftJoinSub(
+            $enrollmentStats,
+            'es',
+            function ($join) {
+                $join->on(
+                    'es.office_id',
+                    '=',
+                    'o.id'
+                );
+            }
+        )
+
+        ->leftJoinSub(
+            $attendanceStats,
+            'ats',
+            function ($join) {
+                $join->on(
+                    'ats.office_id',
+                    '=',
+                    'o.id'
+                );
+            }
+        );
+
+
+    /*
+     * Apply office selection.
+     */
+
+    if (!empty($filters['office'])) {
+
+        $query->where(
+            'o.id',
+            $filters['office']
+        );
+
+    }
+
+
+    /*
+     * Without a specific office selection,
+     * show offices with matching registration records.
+     *
+     * A specifically selected office may display
+     * zero activity.
+     */
+
+    if (empty($filters['office'])) {
+
+        $query->whereNotNull('rs.office_id');
+
+    }
+
+
+    /*
+     * Overall office statistics.
+     */
+
+    $summary = (clone $query)
+
+        ->selectRaw('
+
+            COUNT(*) as represented_offices,
+
+            COALESCE(SUM(
+                CASE WHEN COALESCE(rs.registered_count, 0) > 0
+                THEN 1 ELSE 0 END
+            ), 0) as registered_offices,
+
+            COALESCE(SUM(
+                CASE WHEN COALESCE(es.total_enrollments, 0) > 0
+                THEN 1 ELSE 0 END
+            ), 0) as participating_offices,
+
+            COALESCE(SUM(rs.registered_count), 0)
+                as registered_count,
+
+            COALESCE(SUM(rs.cancelled_registrations), 0)
+                as cancelled_registrations,
+
+            COALESCE(SUM(qs.total_requests), 0)
+                as total_requests,
+
+            COALESCE(SUM(es.total_enrollments), 0)
+                as total_enrollments,
+
+            COALESCE(SUM(es.completed_count), 0)
+                as completed_enrollments,
+
+            COALESCE(SUM(ats.attendance_records), 0)
+                as attendance_records,
+
+            COALESCE(SUM(ats.present_count), 0)
+                as present_count,
+
+            COALESCE(SUM(ats.absent_count), 0)
+                as absent_count
+
+        ')
+
+        ->first();
+
+
+    /*
+     * Count unique candidates globally.
+     *
+     * Do not sum office-level distinct counts,
+     * because a candidate may belong to different
+     * offices in different training years.
+     */
+
+    $uniqueCandidates =
+        getmsStatisticsRegistrationQuery($filters)
+
+        ->where('cr.status', 'registered')
+
+        ->distinct()
+
+        ->count('cr.candidate_id');
+
+
+    $attendanceRate =
+        getmsStatisticsAttendanceRate(
+
+            $summary->present_count,
+
+            $summary->attendance_records
+
+        );
+
+
+    /*
+     * Office-level records.
+     */
+
+    $rows = $query
+
+        ->select(
+
+            'o.id as office_id',
+
+            'o.name as office_name',
+
+            'o.code as office_code',
+
+            'o.active as office_active'
+
+        )
+
+        ->selectRaw('
+
+            COALESCE(rs.total_registrations, 0)
+                as total_registrations,
+
+            COALESCE(rs.registered_count, 0)
+                as registered_count,
+
+            COALESCE(rs.cancelled_registrations, 0)
+                as cancelled_registrations,
+
+            COALESCE(rs.unique_candidates, 0)
+                as unique_candidates,
+
+            COALESCE(qs.total_requests, 0)
+                as total_requests,
+
+            COALESCE(qs.pending_requests, 0)
+                as pending_requests,
+
+            COALESCE(qs.pool_requests, 0)
+                as pool_requests,
+
+            COALESCE(qs.completed_requests, 0)
+                as completed_requests,
+
+            COALESCE(qs.expired_requests, 0)
+                as expired_requests,
+
+            COALESCE(es.total_enrollments, 0)
+                as total_enrollments,
+
+            COALESCE(es.enrolled_candidates, 0)
+                as enrolled_candidates,
+
+            COALESCE(es.completed_candidates, 0)
+                as completed_candidates,
+
+            COALESCE(es.enrolled_count, 0)
+                as enrolled_count,
+
+            COALESCE(es.completed_count, 0)
+                as completed_count,
+
+            COALESCE(es.absent_count, 0)
+                as absent_count,
+
+            COALESCE(es.pool_count, 0)
+                as pool_count,
+
+            COALESCE(es.cancelled_count, 0)
+                as cancelled_count,
+
+            COALESCE(ats.attendance_records, 0)
+                as attendance_records,
+
+            COALESCE(ats.present_count, 0)
+                as present_count,
+
+            COALESCE(ats.absent_count, 0)
+                as absent_count
+
+        ')
+
+        ->orderByDesc('completed_count')
+
+        ->orderBy('o.name')
+
+        ->orderBy('o.id')
+
+        ->paginate(20)
+
+        ->withQueryString();
+
+
+    return [
+
+        'summary' => $summary,
+
+        'uniqueCandidates' => $uniqueCandidates,
+
+        'attendanceRate' => $attendanceRate,
+
+        'rows' => $rows,
+
+    ];
+}
+
+
+
+/*
+|--------------------------------------------------------------------------
+| Annual Training Summary
+|--------------------------------------------------------------------------
+*/
+
+function getmsAnnualSummaryReport(
+    array $filters
+): array {
+
+    /*
+     * Registration statistics by training year.
+     */
+
+    $registrationStats =
+        getmsStatisticsRegistrationQuery($filters)
+
+        ->groupBy('cr.training_year_id')
+
+        ->select('cr.training_year_id')
+
+        ->selectRaw("
+
+            COUNT(*) as total_registrations,
+
+            SUM(
+                CASE WHEN cr.status = 'registered'
+                THEN 1 ELSE 0 END
+            ) as registered_count,
+
+            SUM(
+                CASE WHEN cr.status = 'cancelled'
+                THEN 1 ELSE 0 END
+            ) as cancelled_registrations,
+
+            COUNT(DISTINCT CASE
+                WHEN cr.status = 'registered'
+                THEN cr.candidate_id
+            END) as unique_candidates,
+
+            COUNT(DISTINCT CASE
+                WHEN cr.status = 'registered'
+                THEN cr.office_id
+            END) as registered_offices
+
+        ");
+
+
+    /*
+     * Course request statistics by year.
+     */
+
+    $requestStats =
+        getmsStatisticsRequestQuery($filters)
+
+        ->groupBy('cr.training_year_id')
+
+        ->select('cr.training_year_id')
+
+        ->selectRaw("
+
+            COUNT(*) as total_requests,
+
+            SUM(
+                CASE WHEN ccr.status = 'pending_enrollment'
+                THEN 1 ELSE 0 END
+            ) as pending_requests,
+
+            SUM(
+                CASE WHEN ccr.status = 'enrolled'
+                THEN 1 ELSE 0 END
+            ) as enrolled_requests,
+
+            SUM(
+                CASE WHEN ccr.status = 'pool'
+                THEN 1 ELSE 0 END
+            ) as pool_requests,
+
+            SUM(
+                CASE WHEN ccr.status = 'completed'
+                THEN 1 ELSE 0 END
+            ) as completed_requests,
+
+            SUM(
+                CASE WHEN ccr.status = 'absent'
+                THEN 1 ELSE 0 END
+            ) as absent_requests,
+
+            SUM(
+                CASE WHEN ccr.status = 'cancelled'
+                THEN 1 ELSE 0 END
+            ) as cancelled_requests,
+
+            SUM(
+                CASE WHEN ccr.status = 'expired'
+                THEN 1 ELSE 0 END
+            ) as expired_requests
+
+        ");
+
+
+    /*
+     * Course offerings by training year.
+     */
+
+    $offeringStats = DB::table('course_offerings as co')
+
+        ->groupBy('co.training_year_id')
+
+        ->select('co.training_year_id')
+
+        ->selectRaw('COUNT(*) as total_offerings');
+
+
+    /*
+     * Course schedules by training year.
+     */
+
+    $scheduleStats = DB::table('course_schedules as cs')
+
+        ->join(
+            'course_offerings as co',
+            'co.id',
+            '=',
+            'cs.course_offering_id'
+        )
+
+        ->groupBy('co.training_year_id')
+
+        ->select('co.training_year_id')
+
+        ->selectRaw("
+
+            COUNT(*) as total_schedules,
+
+            SUM(
+                CASE WHEN cs.status = 'scheduled'
+                THEN 1 ELSE 0 END
+            ) as scheduled_count,
+
+            SUM(
+                CASE WHEN cs.status = 'completed'
+                THEN 1 ELSE 0 END
+            ) as completed_schedules,
+
+            SUM(
+                CASE WHEN cs.status = 'cancelled'
+                THEN 1 ELSE 0 END
+            ) as cancelled_schedules
+
+        ");
+
+
+    /*
+     * Enrollment statistics by training year.
+     */
+
+    $enrollmentStats =
+        getmsStatisticsEnrollmentQuery($filters)
+
+        ->groupBy('cr.training_year_id')
+
+        ->select('cr.training_year_id')
+
+        ->selectRaw("
+
+            COUNT(*) as total_enrollments,
+
+            COUNT(DISTINCT cr.candidate_id)
+                as enrolled_candidates,
+
+            COUNT(DISTINCT cr.office_id)
+                as participating_offices,
+
+            COUNT(DISTINCT CASE
+                WHEN ce.status = 'completed'
+                THEN cr.candidate_id
+            END) as completed_candidates,
+
+            SUM(
+                CASE WHEN ce.status = 'enrolled'
+                THEN 1 ELSE 0 END
+            ) as enrolled_count,
+
+            SUM(
+                CASE WHEN ce.status = 'completed'
+                THEN 1 ELSE 0 END
+            ) as completed_enrollments,
+
+            SUM(
+                CASE WHEN ce.status = 'absent'
+                THEN 1 ELSE 0 END
+            ) as absent_enrollments,
+
+            SUM(
+                CASE WHEN ce.status = 'pool'
+                THEN 1 ELSE 0 END
+            ) as pool_enrollments,
+
+            SUM(
+                CASE WHEN ce.status = 'cancelled'
+                THEN 1 ELSE 0 END
+            ) as cancelled_enrollments
+
+        ");
+
+
+    /*
+     * Attendance statistics by training year.
+     */
+
+    $attendanceStats =
+        getmsStatisticsAttendanceQuery($filters)
+
+        ->groupBy('cr.training_year_id')
+
+        ->select('cr.training_year_id')
+
+        ->selectRaw("
+
+            COUNT(*) as attendance_records,
+
+            SUM(
+                CASE WHEN ar.status = 'present'
+                THEN 1 ELSE 0 END
+            ) as present_count,
+
+            SUM(
+                CASE WHEN ar.status = 'absent'
+                THEN 1 ELSE 0 END
+            ) as absent_count
+
+        ");
+
+
+    /*
+     * Financial statistics by training year.
+     *
+     * Reuse the existing Cost Management query.
+     * Cancelled schedules are excluded from
+     * operational financial totals.
+     */
+
+    $financialStats = getmsCostScheduleQuery()
+
+        ->where('cs.status', '<>', 'cancelled')
+
+        ->groupBy('co.training_year_id')
+
+        ->select('co.training_year_id')
+
+        ->selectRaw('
+
+            COALESCE(SUM(
+                COALESCE(
+                    cf.estimated_total,
+                    ec.estimated_total,
+                    0
+                )
+            ), 0) as estimated_total,
+
+            COALESCE(SUM(
+                COALESCE(
+                    cf.actual_total,
+                    ac.actual_total,
+                    0
+                )
+            ), 0) as actual_total,
+
+            COUNT(cf.id)
+                as finalized_count,
+
+            COUNT(*) - COUNT(cf.id)
+                as not_finalized_count,
+
+            COALESCE(SUM(
+                cf.estimated_total
+            ), 0) as finalized_estimated_total,
+
+            COALESCE(SUM(
+                cf.actual_total
+            ), 0) as finalized_actual_total,
+
+            COALESCE(SUM(
+                cf.variance
+            ), 0) as finalized_variance,
+
+            COALESCE(SUM(
+                CASE WHEN cf.id IS NULL
+                    AND COALESCE(ac.actual_count, 0) = 0
+                THEN 1 ELSE 0 END
+            ), 0) as not_entered_count,
+
+            COALESCE(SUM(
+                CASE WHEN cf.id IS NOT NULL
+                    AND (
+                        cf.estimated_total
+                            <> COALESCE(ec.estimated_total, 0)
+
+                        OR cf.actual_total
+                            <> COALESCE(ac.actual_total, 0)
+                    )
+                THEN 1 ELSE 0 END
+            ), 0) as snapshot_mismatch_count
+
+        ');
+
+
+    /*
+     * Main training year query.
+     */
+
+    $query = DB::table('training_years as ty');
+
+
+    /*
+     * Join one aggregate row per year
+     * from each statistics query.
+     */
+
+    $statistics = [
+
+        'rs' => $registrationStats,
+
+        'qs' => $requestStats,
+
+        'os' => $offeringStats,
+
+        'ss' => $scheduleStats,
+
+        'es' => $enrollmentStats,
+
+        'ats' => $attendanceStats,
+
+        'fs' => $financialStats,
+
+    ];
+
+
+    foreach ($statistics as $alias => $subquery) {
+
+        $query->leftJoinSub(
+
+            $subquery,
+
+            $alias,
+
+            function ($join) use ($alias) {
+
+                $join->on(
+
+                    $alias . '.training_year_id',
+
+                    '=',
+
+                    'ty.id'
+
+                );
+
+            }
+        );
+    }
+
+
+    /*
+     * Apply the selected training year.
+     */
+
+    if (!empty($filters['year'])) {
+
+        $query->where(
+            'ty.id',
+            $filters['year']
+        );
+
+    }
+
+
+    /*
+     * Annual summary fields.
+     */
+
+    $query->select(
+
+        'ty.id as training_year_id',
+
+        'ty.year',
+
+        'ty.registration_open'
+
+    );
+
+
+    $columns = [
+
+        'rs' => [
+            'total_registrations',
+            'registered_count',
+            'cancelled_registrations',
+            'unique_candidates',
+            'registered_offices',
+        ],
+
+        'qs' => [
+            'total_requests',
+            'pending_requests',
+            'enrolled_requests',
+            'pool_requests',
+            'completed_requests',
+            'absent_requests',
+            'cancelled_requests',
+            'expired_requests',
+        ],
+
+        'os' => [
+            'total_offerings',
+        ],
+
+        'ss' => [
+            'total_schedules',
+            'scheduled_count',
+            'completed_schedules',
+            'cancelled_schedules',
+        ],
+
+        'es' => [
+            'total_enrollments',
+            'enrolled_candidates',
+            'participating_offices',
+            'completed_candidates',
+            'enrolled_count',
+            'completed_enrollments',
+            'absent_enrollments',
+            'pool_enrollments',
+            'cancelled_enrollments',
+        ],
+
+        'ats' => [
+            'attendance_records',
+            'present_count',
+            'absent_count',
+        ],
+
+        'fs' => [
+            'estimated_total',
+            'actual_total',
+            'finalized_count',
+            'not_finalized_count',
+            'finalized_estimated_total',
+            'finalized_actual_total',
+            'finalized_variance',
+            'not_entered_count',
+            'snapshot_mismatch_count',
+        ],
+
+    ];
+
+
+    foreach ($columns as $alias => $fields) {
+
+        foreach ($fields as $field) {
+
+            $query->selectRaw(
+
+                "COALESCE(
+                    {$alias}.{$field},
+                    0
+                ) as {$field}"
+
+            );
+
+        }
+    }
+
+
+    /*
+     * Retrieve annual report rows.
+     */
+
+    $rows = $query
+
+        ->orderByDesc('ty.year')
+
+        ->paginate(5)
+
+        ->withQueryString();
+
+
+    return [
+
+        'rows' => $rows,
+
+    ];
+}
+
+
+
 /*
 |--------------------------------------------------------------------------
 | Reports Dashboard
@@ -2226,12 +3844,30 @@ Route::get('/reports', function (Request $request) {
                     $filters
                 ),
 
+
             'course-completion' =>
                 getmsCourseCompletionReport(
                     $filters
                 ),
 
+
+            'financial-cost' =>
+                getmsFinancialCostReport(
+                    $filters
+                ),
+
+            'office-wise' =>
+                getmsOfficeWiseReport(
+                    $filters
+                ),
+
+            'annual-summary' =>
+                getmsAnnualSummaryReport(
+                    $filters
+                ),
+
             default => null,
+
 
         };
     }

@@ -515,6 +515,377 @@
 
     }
 
+
+    /* Financial & Cost Report */
+
+    .report-money {
+
+        font-size: clamp(17px, 2vw, 24px) !important;
+
+        overflow-wrap: anywhere;
+
+        font-variant-numeric: tabular-nums;
+
+    }
+
+    .report-financial-section {
+
+        margin-top: 28px;
+
+        padding-top: 20px;
+
+        border-top: 1px solid #E2E8F0;
+
+    }
+
+    .report-financial-section h3 {
+
+        color: #0F4C5C;
+
+        margin: 0 0 16px;
+
+        font-size: 18px;
+
+    }
+
+    .report-financial-chart {
+
+        background: #F6F9FB;
+
+        border: 1px solid #E2E8F0;
+
+        border-radius: 8px;
+
+        padding: 20px;
+
+        margin: 20px 0;
+
+    }
+
+    .report-financial-bar-label {
+
+        display: flex;
+
+        justify-content: space-between;
+
+        align-items: center;
+
+        flex-wrap: wrap;
+
+        gap: 8px;
+
+        font-size: 13px;
+
+        margin-top: 12px;
+
+        margin-bottom: 6px;
+
+        color: #475569;
+
+    }
+
+    .report-financial-track {
+
+        width: 100%;
+
+        height: 14px;
+
+        background: #E2E8F0;
+
+        border-radius: 6px;
+
+        overflow: hidden;
+
+    }
+
+    .report-financial-track > div {
+
+        height: 100%;
+
+        border-radius: 6px;
+
+    }
+
+    .report-budget-outcomes {
+
+        display: flex;
+
+        flex-wrap: wrap;
+
+        gap: 12px;
+
+        margin: 16px 0;
+
+    }
+
+    .report-financial-amount {
+
+        text-align: right;
+
+        font-variant-numeric: tabular-nums;
+
+        white-space: nowrap;
+
+    }
+
+    .report-financial-warning {
+
+        background: #FFF7ED;
+
+        border: 1px solid #FDBA74;
+
+        color: #9A3412;
+
+        border-radius: 8px;
+
+        padding: 16px;
+
+        margin: 16px 0;
+
+        font-size: 14px;
+
+    }
+
+    .report-financial-warning p {
+
+        margin: 8px 0 0;
+
+        line-height: 1.6;
+
+    }
+
+    .report-financial-legend {
+
+        display: flex;
+
+        flex-wrap: wrap;
+
+        gap: 20px;
+
+        margin: 16px 0;
+
+    }
+
+    .report-financial-legend span {
+
+        display: inline-flex;
+
+        align-items: center;
+
+        gap: 8px;
+
+        font-size: 13px;
+
+        color: #475569;
+
+    }
+
+    .report-financial-legend i {
+
+        display: inline-block;
+
+        width: 12px;
+
+        height: 12px;
+
+        border-radius: 3px;
+
+    }
+
+    .report-category-chart {
+
+        padding: 16px;
+
+        margin-bottom: 12px;
+
+        border: 1px solid #E2E8F0;
+
+        border-radius: 8px;
+
+        background: #FFFFFF;
+
+    }
+
+    .report-category-chart strong {
+
+        color: #0F4C5C;
+
+    }
+
+
+    /* Annual Summary & Office-wise Reports */
+
+    .report-drilldown-actions {
+
+        display: flex;
+
+        flex-direction: column;
+
+        align-items: flex-start;
+
+        gap: 8px;
+
+        min-width: 120px;
+
+    }
+
+    .report-drilldown-actions .btn {
+
+        font-size: 12px;
+
+        white-space: nowrap;
+
+    }
+
+    .report-annual-year {
+
+        border: 1px solid #E2E8F0;
+
+        border-radius: 10px;
+
+        padding: 22px;
+
+        margin: 24px 0;
+
+        background: #FFFFFF;
+
+    }
+
+    .report-annual-header {
+
+        display: flex;
+
+        justify-content: space-between;
+
+        align-items: center;
+
+        flex-wrap: wrap;
+
+        gap: 16px;
+
+        padding-bottom: 18px;
+
+        border-bottom: 2px solid #087E8B;
+
+    }
+
+    .report-annual-header h2 {
+
+        color: #0F4C5C;
+
+        font-size: 24px;
+
+        margin: 0 0 6px;
+
+    }
+
+    .report-annual-section {
+
+        margin-top: 24px;
+
+        padding-top: 18px;
+
+        border-top: 1px solid #E2E8F0;
+
+    }
+
+    .report-annual-section h3 {
+
+        color: #0F4C5C;
+
+        font-size: 18px;
+
+        margin: 0 0 16px;
+
+    }
+
+    .report-annual-section h4 {
+
+        color: #0F4C5C;
+
+        font-size: 15px;
+
+        margin: 0 0 12px;
+
+    }
+
+    .report-annual-two-column {
+
+        display: grid;
+
+        grid-template-columns: repeat(
+            2,
+            minmax(0, 1fr)
+        );
+
+        gap: 18px;
+
+        margin: 20px 0;
+
+    }
+
+    .report-annual-subcard {
+
+        border: 1px solid #E2E8F0;
+
+        border-radius: 8px;
+
+        padding: 16px;
+
+        min-width: 0;
+
+    }
+
+    .report-annual-variance {
+
+        border-top: 1px solid #E2E8F0;
+
+        margin-top: 20px;
+
+        padding-top: 18px;
+
+    }
+
+    .report-annual-variance h2 {
+
+        margin: 8px 0;
+
+        overflow-wrap: anywhere;
+
+    }
+
+    .report-annual-links {
+
+        display: flex;
+
+        flex-wrap: wrap;
+
+        gap: 10px;
+
+    }
+
+    @media (max-width: 768px) {
+
+        .report-annual-two-column {
+
+            grid-template-columns: 1fr;
+
+        }
+
+        .report-annual-year {
+
+            padding: 14px;
+
+        }
+
+        .report-annual-header h2 {
+
+            font-size: 20px;
+
+        }
+
+    }
+
 </style>
 
 
@@ -825,13 +1196,35 @@
                 'reports.partials.attendance'
             )
 
+
         @elseif($selectedReport === 'course-completion')
 
             @include(
                 'reports.partials.course-completion'
             )
 
-        @endif
+
+@elseif($selectedReport === 'financial-cost')
+
+    @include(
+        'reports.partials.financial-cost'
+    )
+
+    @elseif($selectedReport === 'office-wise')
+
+        @include(
+            'reports.partials.office-wise'
+        )
+
+    @elseif($selectedReport === 'annual-summary')
+
+        @include(
+            'reports.partials.annual-summary'
+        )
+
+    @endif
+
+
 
 
 
