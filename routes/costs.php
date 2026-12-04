@@ -555,6 +555,78 @@ function getmsCostFingerprint(
 
 /*
 |--------------------------------------------------------------------------
+| Financial Snapshot Integrity
+|--------------------------------------------------------------------------
+*/
+
+function getmsCostSnapshotIntegrity($scheduleId): array
+{
+    $result = getmsCostScheduleQuery()
+
+        ->where('cs.id', $scheduleId)
+
+        ->selectRaw('
+
+            cf.id as finalization_id,
+
+            CASE
+
+                WHEN cf.id IS NULL
+                THEN NULL
+
+                WHEN
+                    cf.estimated_total =
+                        COALESCE(ec.estimated_total, 0)
+
+                    AND
+
+                    cf.actual_total =
+                        COALESCE(ac.actual_total, 0)
+
+                THEN 1
+
+                ELSE 0
+
+            END as totals_match
+
+        ')
+
+        ->first();
+
+    abort_unless($result, 404);
+
+    if (!$result->finalization_id) {
+
+        return [
+            'applicable' => false,
+            'valid' => null,
+            'message' =>
+                'Financial records are not finalized.',
+        ];
+    }
+
+    if (!(bool) $result->totals_match) {
+
+        return [
+            'applicable' => true,
+            'valid' => false,
+            'message' =>
+                'Financial totals do not match the finalized snapshot. Contact the System Administrator.',
+        ];
+    }
+
+    return [
+        'applicable' => true,
+        'valid' => true,
+        'message' =>
+            'Current financial totals match the finalized snapshot.',
+    ];
+}
+
+
+
+/*
+|--------------------------------------------------------------------------
 | Cost Management Dashboard
 |--------------------------------------------------------------------------
 */
@@ -1060,6 +1132,9 @@ Route::get('/cost-management/{id}', function (
         $schedule->id
     );
 
+    $snapshotIntegrity = getmsCostSnapshotIntegrity(
+        $schedule->id
+    );
 
     $finalizationReadiness =
         getmsCostFinalizationReadiness(
@@ -1095,7 +1170,9 @@ Route::get('/cost-management/{id}', function (
 
             'finalizationReadiness',
 
-            'costFingerprint'
+            'costFingerprint',
+
+            'snapshotIntegrity'
 
         ))
 
@@ -1103,7 +1180,6 @@ Route::get('/cost-management/{id}', function (
             'Cache-Control',
             'no-store'
         );
-
 
     }, 3);
 })->whereNumber('id')
@@ -1148,37 +1224,213 @@ Route::get('/cost-management/{id}/edit', function (Request $request, $id) {
     }, 3);
 })->whereNumber('id')->name('costs.edit');
 
+
 Route::post('/cost-management/{id}/save', function (Request $request, $id) {
+
     $user = getmsCostActor($request);
+
     $data = $request->validate([
+
         'actual_costs' => 'required|array',
-        'actual_costs.*' => ['nullable', 'regex:/\A[0-9]{1,13}(?:\.[0-9]{1,2})?\z/'],
-        'cost_fingerprint' => ['required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
+
+        'actual_costs.*' => [
+            'nullable',
+            'regex:/\A[0-9]{1,13}(?:\.[0-9]{1,2})?\z/'
+        ],
+
+        'cost_fingerprint' => [
+            'required',
+            'string',
+            'regex:/\A[a-f0-9]{64}\z/'
+        ],
+
     ]);
+
     DB::transaction(function () use ($id, $user, $data) {
+
         getmsValidateActualCostEntry($id, true);
-        if (!hash_equals(getmsCostFingerprint($id), $data['cost_fingerprint'])) {
-            throw ValidationException::withMessages(['actual_costs' => 'Costs have changed. Reload and review the latest amounts.']);
+
+        if (!hash_equals(
+            getmsCostFingerprint($id),
+            $data['cost_fingerprint']
+        )) {
+
+            throw ValidationException::withMessages([
+                'actual_costs' =>
+                    'Costs have changed. Reload and review the latest amounts.'
+            ]);
         }
-        $allowed = getmsActualCostCategories($id)->keyBy('id');
+
+        $allowed = getmsActualCostCategories($id)
+            ->keyBy('id');
+
         $now = now();
+
+        $changedCount = 0;
+
         foreach ($data['actual_costs'] as $categoryId => $amount) {
+
             if (!$allowed->has($categoryId)) {
-                throw ValidationException::withMessages(['actual_costs' => 'Invalid cost category.']);
+
+                throw ValidationException::withMessages([
+                    'actual_costs' =>
+                        'Invalid cost category.'
+                ]);
             }
-            // Blank entries leave existing records unchanged. Explicit zero is saved.
-            if ($amount === null || $amount === '') continue;
-            $existing = DB::table('actual_costs')->where('course_schedule_id', $id)->where('cost_category_id', $categoryId)->lockForUpdate()->first();
+
+            if ($amount === null || $amount === '') {
+
+                continue;
+            }
+
+            $existing = DB::table('actual_costs')
+
+                ->where('course_schedule_id', $id)
+
+                ->where('cost_category_id', $categoryId)
+
+                ->lockForUpdate()
+
+                ->first();
+
             if ($existing) {
-                DB::table('actual_costs')->where('id', $existing->id)->update(['amount' => $amount, 'updated_by' => $user->id, 'updated_at' => $now]);
+
+                $comparison = DB::selectOne(
+
+                    'SELECT (
+                        CAST(? AS DECIMAL(15,2)) =
+                        CAST(? AS DECIMAL(15,2))
+                    ) AS same_amount',
+
+                    [
+                        $existing->amount,
+                        $amount
+                    ]
+                );
+
+                if ((bool) $comparison->same_amount) {
+
+                    continue;
+                }
+
+                DB::table('actual_costs')
+
+                    ->where('id', $existing->id)
+
+                    ->update([
+
+                        'amount' => $amount,
+
+                        'updated_by' => $user->id,
+
+                        'updated_at' => $now,
+
+                    ]);
+
+                DB::table('actual_cost_histories')
+
+                    ->insert([
+
+                        'actual_cost_id' =>
+                            $existing->id,
+
+                        'previous_amount' =>
+                            $existing->amount,
+
+                        'new_amount' =>
+                            $amount,
+
+                        'action' =>
+                            'updated',
+
+                        'changed_by' =>
+                            $user->id,
+
+                        'changed_at' =>
+                            $now,
+
+                    ]);
+
             } else {
-                DB::table('actual_costs')->insert(['course_schedule_id' => $id, 'cost_category_id' => $categoryId, 'amount' => $amount, 'created_by' => $user->id, 'updated_by' => $user->id, 'created_at' => $now, 'updated_at' => $now]);
+
+                $actualCostId = DB::table('actual_costs')
+
+                    ->insertGetId([
+
+                        'course_schedule_id' =>
+                            $id,
+
+                        'cost_category_id' =>
+                            $categoryId,
+
+                        'amount' =>
+                            $amount,
+
+                        'created_by' =>
+                            $user->id,
+
+                        'updated_by' =>
+                            $user->id,
+
+                        'created_at' =>
+                            $now,
+
+                        'updated_at' =>
+                            $now,
+
+                    ]);
+
+                DB::table('actual_cost_histories')
+
+                    ->insert([
+
+                        'actual_cost_id' =>
+                            $actualCostId,
+
+                        'previous_amount' =>
+                            null,
+
+                        'new_amount' =>
+                            $amount,
+
+                        'action' =>
+                            'created',
+
+                        'changed_by' =>
+                            $user->id,
+
+                        'changed_at' =>
+                            $now,
+
+                    ]);
             }
+
+            $changedCount++;
         }
-        getmsScheduleAudit($user, 'save_actual_costs', 'course_schedule', $id);
+
+        if ($changedCount > 0) {
+
+            getmsScheduleAudit(
+                $user,
+                'save_actual_costs',
+                'course_schedule',
+                $id
+            );
+        }
+
     }, 3);
-    return redirect()->route('costs.show', $id)->with('message', 'Actual costs saved successfully.');
+
+    return redirect()
+
+        ->route('costs.show', $id)
+
+        ->with(
+            'message',
+            'Actual costs saved successfully.'
+        );
+
 })->whereNumber('id')->name('costs.save');
+
 
 Route::post('/cost-management/{id}/finalize', function (Request $request, $id) {
     $user = getmsCostActor($request);

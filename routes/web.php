@@ -81,3 +81,4 @@ require __DIR__.'/applications.php';
 require __DIR__.'/enrollment.php';
 require __DIR__.'/attendance.php';
 require __DIR__.'/costs.php';
+require __DIR__.'/reports.php';

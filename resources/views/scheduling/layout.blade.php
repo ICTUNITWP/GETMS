@@ -243,6 +243,13 @@
 
     </a>
 
+    <a href="{{ route('reports.index') }}"
+    class="{{ request()->routeIs('reports.*') ? 'active' : '' }}">
+
+        Reports
+
+    </a>
+
     <form method="POST" action="/logout">
 
         @csrf

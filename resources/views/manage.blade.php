@@ -39,6 +39,10 @@
                             Cost Management
                         </a>
 
+                        <a href="{{ route('reports.index') }}">
+                            Reports
+                        </a>
+
                     @endif
 
                     <form method="POST" action="/logout">

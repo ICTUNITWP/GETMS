@@ -140,6 +140,10 @@
                 Cost Management
             </a>
 
+            <a href="{{ route('reports.index') }}">
+                Reports
+            </a>
+
         @endif
 
         @if($user->role === 'office_coordinator')
