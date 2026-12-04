@@ -423,6 +423,98 @@
     }
 
 
+    .report-attendance-chart {
+
+        background: #F6F9FB;
+
+        border: 1px solid #E2E8F0;
+
+        border-radius: 8px;
+
+        padding: 20px;
+
+        margin: 20px 0;
+
+    }
+
+    .report-attendance-chart h3 {
+
+        color: #0F4C5C;
+
+        margin: 0 0 16px;
+
+    }
+
+    .report-attendance-track {
+
+        display: flex;
+
+        width: 100%;
+
+        height: 16px;
+
+        background: #E2E8F0;
+
+        border-radius: 20px;
+
+        overflow: hidden;
+
+    }
+
+    .report-attendance-legend {
+
+        display: flex;
+
+        justify-content: space-between;
+
+        flex-wrap: wrap;
+
+        gap: 10px;
+
+        margin-top: 12px;
+
+        font-size: 13px;
+
+        font-weight: 600;
+
+    }
+
+    .report-day-track {
+
+        width: 120px;
+
+        height: 8px;
+
+        background: #E2E8F0;
+
+        border-radius: 10px;
+
+        overflow: hidden;
+
+        margin: 8px 0;
+
+    }
+
+    .report-day-track > div {
+
+        height: 100%;
+
+    }
+
+    .report-outcomes {
+
+        display: flex;
+
+        flex-direction: column;
+
+        gap: 5px;
+
+        min-width: 120px;
+
+        font-size: 13px;
+
+    }
+
 </style>
 
 
@@ -714,7 +806,34 @@
                 'reports.partials.candidate-history'
             )
 
+        @elseif($selectedReport === 'course-enrollment')
+
+            @include(
+                'reports.partials.course-enrollment'
+            )
+
+
+        @elseif($selectedReport === 'candidate-pool')
+
+            @include(
+                'reports.partials.candidate-pool'
+            )
+
+        @elseif($selectedReport === 'attendance')
+
+            @include(
+                'reports.partials.attendance'
+            )
+
+        @elseif($selectedReport === 'course-completion')
+
+            @include(
+                'reports.partials.course-completion'
+            )
+
         @endif
+
+
 
 
         <div class="report-actions">
