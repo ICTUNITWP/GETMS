@@ -195,7 +195,14 @@
 
     <h2>GETMS | MDTU</h2>
 
-    <a href="/">Dashboard</a>
+    <a href="{{ route('oc.dashboard') }}"
+    class="{{ request()->routeIs('oc.dashboard')
+        ? 'active'
+        : '' }}">
+
+        Dashboard
+
+    </a>
 
     <a href="{{ route('candidates.register') }}"
        class="{{ request()->routeIs('candidates.register') ? 'active' : '' }}">

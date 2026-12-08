@@ -1227,68 +1227,62 @@
 
         <div class="report-actions">
 
-
-            <a href="{{ route(
-
-                'reports.export.pdf',
-
-                array_merge(
-
-                    ['report' => $selectedReport],
-
-                    array_filter(
-
-                        $filters,
-
-                        fn ($value) =>
-                            $value !== null &&
-                            $value !== ''
-
-                    )
-
-                )
-
-            ) }}"
-
-            class="btn btn-primary">
-
-                Export PDF
-
-            </a>
-
-
-            <form
-                method="POST"
-                action="{{ route('reports.export.excel') }}"
-                style="display:inline-block; margin:0;"
-            >
+            <form method="POST"
+                action="{{ route('reports.export.pdf') }}"
+                style="display:inline-block; margin:0;">
 
                 @csrf
 
-                <input
-                    type="hidden"
+                <input type="hidden"
                     name="report"
-                    value="{{ $selectedReport }}"
-                >
+                    value="{{ $selectedReport }}">
 
                 @foreach($filters as $key => $value)
 
                     @if($value !== null && $value !== '')
 
-                        <input
-                            type="hidden"
+                        <input type="hidden"
                             name="{{ $key }}"
-                            value="{{ $value }}"
-                        >
+                            value="{{ $value }}">
 
                     @endif
 
                 @endforeach
 
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                >
+                <button type="submit"
+                        class="btn btn-primary">
+
+                    Export PDF
+
+                </button>
+
+            </form>
+
+
+            <form method="POST"
+                action="{{ route('reports.export.excel') }}"
+                style="display:inline-block; margin:0;">
+
+                @csrf
+
+                <input type="hidden"
+                    name="report"
+                    value="{{ $selectedReport }}">
+
+                @foreach($filters as $key => $value)
+
+                    @if($value !== null && $value !== '')
+
+                        <input type="hidden"
+                            name="{{ $key }}"
+                            value="{{ $value }}">
+
+                    @endif
+
+                @endforeach
+
+                <button type="submit"
+                        class="btn btn-primary">
 
                     Export Excel
 
@@ -1301,9 +1295,11 @@
 
         <p class="muted">
 
-            PDF export includes all records matching
-            the applied filters, subject to the
-            export size limit.
+            PDF and Excel exports include all records matching
+            the applied filters, subject to the export size limit.
+
+            Export operations are audited and restricted
+            to authorized PTR Officers.
 
         </p>
 

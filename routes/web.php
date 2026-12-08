@@ -35,6 +35,19 @@ Route::get('/', function (Request $r) {
     }
 
 
+    /*
+    |--------------------------------------------------------------------------
+    | Office Coordinator Dashboard Redirection
+    |--------------------------------------------------------------------------
+    */
+
+    if ($u->role === 'office_coordinator') {
+
+        return redirect()->route('oc.dashboard');
+
+    }
+
+
     $financialSummary = null;
 
     $financialYear = now('Asia/Colombo')->year;
@@ -82,3 +95,4 @@ require __DIR__.'/enrollment.php';
 require __DIR__.'/attendance.php';
 require __DIR__.'/costs.php';
 require __DIR__.'/reports.php';
+require __DIR__.'/office-coordinator.php';
