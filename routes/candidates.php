@@ -50,7 +50,11 @@ Route::get('/candidates/register', function (Request $request) {
     $user = getmsCandidateActor($request);
 
     $office = DB::table('offices')
-        ->find($user->office_id);
+        ->where('id', $user->office_id)
+        ->where('active', true)
+        ->first();
+
+    abort_unless($office, 403);
 
     $years = DB::table('training_years')
         ->where('registration_open', true)
@@ -73,14 +77,29 @@ Route::get('/candidates/register', function (Request $request) {
         ->orderBy('c.name')
         ->get();
 
-    return view('candidates.register', compact(
-        'user',
-        'office',
-        'years',
-        'courses'
-    ));
+    return response()
+        ->view('candidates.register', compact(
+            'user',
+            'office',
+            'years',
+            'courses'
+        ))
+        ->header(
+            'Cache-Control',
+            'private, no-store, max-age=0'
+        )
+        ->header(
+            'Referrer-Policy',
+            'no-referrer'
+        );
 
 })->name('candidates.register');
+
+/*
+|--------------------------------------------------------------------------
+| Save Candidate Registration
+|--------------------------------------------------------------------------
+*/
 
 /*
 |--------------------------------------------------------------------------
@@ -92,28 +111,129 @@ Route::post('/candidates/register', function (Request $request) {
 
     $user = getmsCandidateActor($request);
 
-    $data = $request->validate([
-        'name' => 'required|string|max:255',
-        'nic' => 'required|string|max:12',
-        'designation' => 'required|string|max:255',
-        'department' => 'nullable|string|max:255',
-        'contact_number' => 'nullable|string|max:20',
-        'email' => 'nullable|email|max:255',
-        'training_year_id' => 'required|integer',
-        'courses' => 'required|array|min:1',
-        'courses.*' => 'required|integer|distinct',
-        'offline_approval_confirmed' => 'accepted',
-    ]);
 
-    $nic = getmsNormalizeNic($data['nic']);
+    /*
+    |--------------------------------------------------------------------------
+    | Preserve Only Non-Personal Form Selections
+    |--------------------------------------------------------------------------
+    */
 
-    $nicLookup = hash_hmac(
-        'sha256',
-        $nic,
-        config('app.key')
+    $safeInput = [];
+
+    $submittedYear = $request->input('training_year_id');
+
+    if (
+        is_string($submittedYear) ||
+        is_int($submittedYear)
+    ) {
+
+        $validYear = filter_var(
+            $submittedYear,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+
+        if ($validYear !== false) {
+
+            $safeInput['training_year_id'] = $validYear;
+
+        }
+    }
+
+
+    $safeCourses = [];
+
+    $submittedCourses = $request->input('courses', []);
+
+    if (is_array($submittedCourses)) {
+
+        foreach ($submittedCourses as $courseId) {
+
+            if (
+                !is_string($courseId) &&
+                !is_int($courseId)
+            ) {
+                continue;
+            }
+
+            $validCourse = filter_var(
+                $courseId,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            );
+
+            if ($validCourse !== false) {
+
+                $safeCourses[] = $validCourse;
+
+            }
+        }
+    }
+
+    $safeInput['courses'] = array_values(
+        array_unique($safeCourses)
     );
 
+
     try {
+
+        /*
+        |--------------------------------------------------------------------------
+        | Server-side Validation
+        |--------------------------------------------------------------------------
+        */
+
+        $data = $request->validate([
+
+            'name' => 'required|string|max:255',
+
+            'nic' => 'required|string|max:12',
+
+            'designation' => 'required|string|max:255',
+
+            'department' => 'nullable|string|max:255',
+
+            'contact_number' => 'nullable|string|max:20',
+
+            'email' => 'nullable|email|max:255',
+
+            'training_year_id' => 'required|integer|min:1',
+
+            'courses' => 'required|array|list|min:1',
+
+            'courses.*' => 'required|integer|min:1|distinct',
+
+            'offline_approval_confirmed' => 'accepted',
+
+            'office_id' => 'prohibited',
+
+            'registered_by' => 'prohibited',
+
+            'status' => 'prohibited',
+
+        ]);
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Normalize and Protect NIC
+        |--------------------------------------------------------------------------
+        */
+
+        $nic = getmsNormalizeNic($data['nic']);
+
+        $nicLookup = hash_hmac(
+            'sha256',
+            $nic,
+            config('app.key')
+        );
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Registration Transaction
+        |--------------------------------------------------------------------------
+        */
 
         DB::transaction(function () use (
             $data,
@@ -130,6 +250,7 @@ Route::post('/candidates/register', function (Request $request) {
 
             abort_unless($office, 403);
 
+
             $actor = DB::table('users')
                 ->where('id', $user->id)
                 ->where('active', true)
@@ -140,8 +261,18 @@ Route::post('/candidates/register', function (Request $request) {
 
             abort_unless($actor, 403);
 
+
+            /*
+            |--------------------------------------------------------------------------
+            | Validate Training Year
+            |--------------------------------------------------------------------------
+            */
+
             $year = DB::table('training_years')
-                ->where('id', $data['training_year_id'])
+                ->where(
+                    'id',
+                    $data['training_year_id']
+                )
                 ->where('registration_open', true)
                 ->where(
                     'year',
@@ -152,11 +283,22 @@ Route::post('/candidates/register', function (Request $request) {
                 ->first();
 
             if (!$year) {
+
                 throw ValidationException::withMessages([
+
                     'training_year_id' =>
-                        'Registration is not open for this year.'
+                        'Registration is not open for the selected training year.'
+
                 ]);
+
             }
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Validate Selected Courses
+            |--------------------------------------------------------------------------
+            */
 
             $selectedCourses = DB::table('courses')
                 ->whereIn('id', $data['courses'])
@@ -165,119 +307,258 @@ Route::post('/candidates/register', function (Request $request) {
                 ->lockForUpdate()
                 ->get();
 
-            if ($selectedCourses->count() !== count($data['courses'])) {
+            if (
+                $selectedCourses->count() !==
+                count($data['courses'])
+            ) {
+
                 throw ValidationException::withMessages([
+
                     'courses' =>
                         'One or more selected courses are unavailable.'
+
                 ]);
+
             }
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Validate Annual Course Offerings
+            |--------------------------------------------------------------------------
+            */
+
+            $offerings = DB::table('course_offerings')
+                ->where(
+                    'training_year_id',
+                    $year->id
+                )
+                ->whereIn(
+                    'course_id',
+                    $selectedCourses->pluck('id')->all()
+                )
+                ->orderBy('course_id')
+                ->lockForUpdate()
+                ->get();
+
+            if (
+                $offerings->count() !==
+                $selectedCourses->count()
+            ) {
+
+                throw ValidationException::withMessages([
+
+                    'courses' =>
+                        'One or more selected courses are not offered for this training year.'
+
+                ]);
+
+            }
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Find Existing Candidate Identity
+            |--------------------------------------------------------------------------
+            */
 
             $candidate = DB::table('candidates')
                 ->where('nic_lookup', $nicLookup)
                 ->lockForUpdate()
                 ->first();
 
+
             if (!$candidate) {
 
                 $candidateId = DB::table('candidates')
                     ->insertGetId([
+
                         'nic_encrypted' =>
                             Crypt::encryptString($nic),
 
                         'nic_lookup' => $nicLookup,
+
                         'created_at' => now(),
+
                         'updated_at' => now(),
+
                     ]);
 
             } else {
+
                 $candidateId = $candidate->id;
+
             }
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Prevent Duplicate Annual Registration
+            |--------------------------------------------------------------------------
+            */
 
             $existingRegistration =
                 DB::table('candidate_registrations')
-                    ->where('candidate_id', $candidateId)
-                    ->where('training_year_id', $year->id)
+                    ->where(
+                        'candidate_id',
+                        $candidateId
+                    )
+                    ->where(
+                        'training_year_id',
+                        $year->id
+                    )
                     ->where('status', 'registered')
                     ->exists();
 
             if ($existingRegistration) {
+
                 throw ValidationException::withMessages([
+
                     'nic' =>
-                        'This candidate is already registered for the selected training year.'
+                        'This candidate already has a valid registration for the selected training year.'
+
                 ]);
+
             }
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Create Candidate Registration
+            |--------------------------------------------------------------------------
+            */
 
             $registrationId =
                 DB::table('candidate_registrations')
                     ->insertGetId([
+
                         'candidate_id' => $candidateId,
+
                         'office_id' => $office->id,
+
                         'training_year_id' => $year->id,
-                        'registered_by' => $user->id,
+
+                        'registered_by' => $actor->id,
+
                         'name' => $data['name'],
-                        'designation' => $data['designation'],
-                        'department' => $data['department'] ?? null,
+
+                        'designation' =>
+                            $data['designation'],
+
+                        'department' =>
+                            $data['department'] ?? null,
+
                         'contact_number' =>
                             $data['contact_number'] ?? null,
-                        'email' => $data['email'] ?? null,
+
+                        'email' =>
+                            $data['email'] ?? null,
+
                         'offline_approval_confirmed' => true,
+
                         'status' => 'registered',
+
                         'created_at' => now(),
+
                         'updated_at' => now(),
+
                     ]);
 
-            foreach ($selectedCourses as $course) {
 
-                $offering = DB::table('course_offerings')
-                    ->where('course_id', $course->id)
-                    ->where('training_year_id', $year->id)
-                    ->lockForUpdate()
-                    ->first();
+            /*
+            |--------------------------------------------------------------------------
+            | Create Candidate Course Requests
+            |--------------------------------------------------------------------------
+            */
 
-                if (!$offering) {
-                    throw ValidationException::withMessages([
-                        'courses' =>
-                            'A selected course is not offered for this training year.'
+            foreach ($offerings as $offering) {
+
+                DB::table('candidate_course_requests')
+                    ->insert([
+
+                        'registration_id' =>
+                            $registrationId,
+
+                        'course_offering_id' =>
+                            $offering->id,
+
+                        'status' => 'pending_enrollment',
+
+                        'created_at' => now(),
+
+                        'updated_at' => now(),
+
                     ]);
-                }
 
-                DB::table('candidate_course_requests')->insert([
-                    'registration_id' => $registrationId,
-                    'course_offering_id' => $offering->id,
-                    'status' => 'pending_enrollment',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
             }
 
+
+            /*
+            |--------------------------------------------------------------------------
+            | Audit Registration
+            |--------------------------------------------------------------------------
+            */
+
             DB::table('management_audits')->insert([
-                'actor_id' => $user->id,
+
+                'actor_id' => $actor->id,
+
                 'action' => 'create',
+
                 'entity' => 'candidate_registration',
+
                 'entity_id' => $registrationId,
+
                 'created_at' => now(),
+
                 'updated_at' => now(),
+
             ]);
 
         }, 3);
 
+
+    } catch (ValidationException $exception) {
+
+        return redirect()
+            ->route('candidates.register')
+            ->withErrors($exception->errors())
+            ->withInput($safeInput);
+
+
     } catch (QueryException $exception) {
 
-        if (($exception->errorInfo[1] ?? null) === 1062) {
-            throw ValidationException::withMessages([
-                'nic' =>
-                    'A duplicate registration or identity was detected. Please check the candidate list.'
-            ]);
+        if (
+            (int) ($exception->errorInfo[1] ?? 0)
+            === 1062
+        ) {
+
+            return redirect()
+                ->route('candidates.register')
+                ->withErrors([
+
+                    'nic' =>
+                        'A duplicate candidate registration was detected.'
+
+                ])
+                ->withInput($safeInput);
+
         }
 
         throw $exception;
+
     }
+
 
     return redirect()
         ->route('candidates.register')
-        ->with('message', 'Candidate registered successfully.');
+        ->with(
+            'message',
+            'Candidate registered successfully.'
+        );
 
 })->name('candidates.store');
+
 
 /*
 |--------------------------------------------------------------------------
