@@ -1225,19 +1225,37 @@
     @endif
 
 
-
-
-
-
         <div class="report-actions">
 
-            <button type="button"
-                    class="report-disabled"
-                    disabled>
+
+            <a href="{{ route(
+
+                'reports.export.pdf',
+
+                array_merge(
+
+                    ['report' => $selectedReport],
+
+                    array_filter(
+
+                        $filters,
+
+                        fn ($value) =>
+                            $value !== null &&
+                            $value !== ''
+
+                    )
+
+                )
+
+            ) }}"
+
+            class="btn btn-primary">
 
                 Export PDF
 
-            </button>
+            </a>
+
 
 
             <button type="button"
@@ -1253,8 +1271,12 @@
 
         <p class="muted">
 
-            PDF and Excel exports will be enabled
-            in the upcoming development phases.
+            PDF export includes all records matching
+            the applied filters, subject to the
+            export size limit.
+
+            Excel export will be enabled in
+            the next development phase.
 
         </p>
 

@@ -254,7 +254,7 @@
 
                         @if($history->isNotEmpty())
 
-                            <details>
+                            <details @if($isPdf ?? false) open @endif>
 
                                 <summary
                                     class="report-history-toggle">

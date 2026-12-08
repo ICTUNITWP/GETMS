@@ -421,7 +421,7 @@
 
                                     Absent:
 
-                                    {{ $row->absent_count }}
+                                    {{ $row->absent_enrollment_count }}
 
                                 </div>
 
@@ -483,7 +483,7 @@
 
                             Absent:
 
-                            {{ $row->absent_count }}
+                            {{ $row->absent_attendance_count }}
 
                         </div>
 

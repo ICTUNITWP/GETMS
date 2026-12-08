@@ -1,4 +1,4 @@
-
+@if(!($isPdf ?? false))
 <div class="report-pagination">
 
     <div class="muted">
@@ -89,3 +89,4 @@
     @endif
 
 </div>
+@endif

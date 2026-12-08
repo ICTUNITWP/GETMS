@@ -572,6 +572,106 @@ function getmsApplyReportFilters(
 
 /*
 |--------------------------------------------------------------------------
+| Shared Report Pagination
+|--------------------------------------------------------------------------
+*/
+
+function getmsReportPaginate(
+    $query,
+    int $perPage = 20,
+    bool $exportAll = false
+): LengthAwarePaginator {
+
+    /*
+     * Normal web report preview.
+     */
+
+    if (!$exportAll) {
+
+        return $query
+
+            ->paginate($perPage)
+
+            ->withQueryString();
+
+    }
+
+
+    /*
+     * PDF export safety limit.
+     *
+     * Do not silently truncate report records.
+     */
+
+    $maximumExportRows = 5000;
+
+    $total = (clone $query)
+        ->getCountForPagination();
+
+
+    abort_if(
+
+        $total > $maximumExportRows,
+
+        422,
+
+        'This report contains too many records for '
+        . 'a single PDF export. Please narrow the '
+        . 'selected filters and try again.'
+
+    );
+
+
+    /*
+     * Retrieve all matching report rows.
+     */
+
+    $items = $query
+
+        ->limit($maximumExportRows + 1)
+
+        ->get();
+
+
+    abort_if(
+
+        $items->count() > $maximumExportRows,
+
+        422,
+
+        'The report exceeds the PDF export limit. '
+        . 'Please narrow the selected filters.'
+
+    );
+
+
+    /*
+     * Preserve the paginator interface used
+     * by the existing report Blade templates.
+     */
+
+    return new LengthAwarePaginator(
+
+        $items,
+
+        $items->count(),
+
+        max(1, $items->count()),
+
+        1,
+
+        [
+            'path' => request()->url(),
+            'pageName' => 'page',
+        ]
+
+    );
+}
+
+
+
+/*
+|--------------------------------------------------------------------------
 | Candidate Registration Report
 |--------------------------------------------------------------------------
 */
@@ -2085,7 +2185,7 @@ function getmsCourseCompletionReport(
                 as completed_count,
 
             COALESCE(es.absent_count, 0)
-                as absent_count,
+                as absent_enrollment_count,
 
             COALESCE(es.pool_count, 0)
                 as pool_count,
@@ -3209,7 +3309,7 @@ function getmsOfficeWiseReport(
                 as present_count,
 
             COALESCE(ats.absent_count, 0)
-                as absent_count
+                as absent_attendance_count
 
         ')
 
@@ -3720,11 +3820,13 @@ function getmsAnnualSummaryReport(
 
     $rows = $query
 
-        ->orderByDesc('ty.year')
+        ->orderByDesc('ty.year');
 
-        ->paginate(5)
-
-        ->withQueryString();
+    $rows = getmsReportPaginate(
+        $rows,
+        5,
+        $exportAll
+    );
 
 
     return [
@@ -3732,6 +3834,93 @@ function getmsAnnualSummaryReport(
         'rows' => $rows,
 
     ];
+}
+
+
+
+/*
+|--------------------------------------------------------------------------
+| Shared Report Generator
+|--------------------------------------------------------------------------
+*/
+
+function getmsGenerateReport(
+    string $selectedReport,
+    array $filters,
+    bool $exportAll = false
+): array {
+
+    return match ($selectedReport) {
+
+        'candidate-registration' =>
+
+            getmsCandidateRegistrationReport(
+                $filters,
+                $exportAll
+            ),
+
+        'candidate-history' =>
+
+            getmsCandidateHistoryReport(
+                $filters,
+                $exportAll
+            ),
+
+        'course-enrollment' =>
+
+            getmsCourseEnrollmentReport(
+                $filters,
+                $exportAll
+            ),
+
+        'candidate-pool' =>
+
+            getmsCandidatePoolReport(
+                $filters,
+                $exportAll
+            ),
+
+        'attendance' =>
+
+            getmsAttendanceReport(
+                $filters,
+                $exportAll
+            ),
+
+        'course-completion' =>
+
+            getmsCourseCompletionReport(
+                $filters,
+                $exportAll
+            ),
+
+        'financial-cost' =>
+
+            getmsFinancialCostReport(
+                $filters,
+                $exportAll
+            ),
+
+        'office-wise' =>
+
+            getmsOfficeWiseReport(
+                $filters,
+                $exportAll
+            ),
+
+        'annual-summary' =>
+
+            getmsAnnualSummaryReport(
+                $filters,
+                $exportAll
+            ),
+
+        default => abort(
+            404,
+            'Report type not found.'
+        ),
+
+    };
 }
 
 
