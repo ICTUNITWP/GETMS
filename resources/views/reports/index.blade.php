@@ -1257,14 +1257,44 @@
             </a>
 
 
+            <form
+                method="POST"
+                action="{{ route('reports.export.excel') }}"
+                style="display:inline-block; margin:0;"
+            >
 
-            <button type="button"
-                    class="report-disabled"
-                    disabled>
+                @csrf
 
-                Export Excel
+                <input
+                    type="hidden"
+                    name="report"
+                    value="{{ $selectedReport }}"
+                >
 
-            </button>
+                @foreach($filters as $key => $value)
+
+                    @if($value !== null && $value !== '')
+
+                        <input
+                            type="hidden"
+                            name="{{ $key }}"
+                            value="{{ $value }}"
+                        >
+
+                    @endif
+
+                @endforeach
+
+                <button
+                    type="submit"
+                    class="btn btn-primary"
+                >
+
+                    Export Excel
+
+                </button>
+
+            </form>
 
         </div>
 
@@ -1274,9 +1304,6 @@
             PDF export includes all records matching
             the applied filters, subject to the
             export size limit.
-
-            Excel export will be enabled in
-            the next development phase.
 
         </p>
 

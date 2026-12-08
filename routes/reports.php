@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Support\Facades\Route;
@@ -8,6 +7,10 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Pagination\LengthAwarePaginator;
+use App\Services\ReportExcelExporter;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Cache;
 
 /*
 |--------------------------------------------------------------------------
@@ -598,7 +601,7 @@ function getmsReportPaginate(
 
 
     /*
-     * PDF export safety limit.
+     * Shared PDF and Excel export safety limit.
      *
      * Do not silently truncate report records.
      */
@@ -616,7 +619,7 @@ function getmsReportPaginate(
         422,
 
         'This report contains too many records for '
-        . 'a single PDF export. Please narrow the '
+        . 'a single export. Please narrow the '
         . 'selected filters and try again.'
 
     );
@@ -639,7 +642,7 @@ function getmsReportPaginate(
 
         422,
 
-        'The report exceeds the PDF export limit. '
+        'The report exceeds the export limit. '
         . 'Please narrow the selected filters.'
 
     );
@@ -677,7 +680,8 @@ function getmsReportPaginate(
 */
 
 function getmsCandidateRegistrationReport(
-    array $filters
+    array $filters,
+    bool $exportAll = false
 ): array {
 
     $query = DB::table('candidate_registrations as cr')
@@ -884,11 +888,9 @@ function getmsCandidateRegistrationReport(
 
         ->orderBy('cr.name')
 
-        ->orderBy('cr.id')
+        ->orderBy('cr.id');
 
-        ->paginate(20)
-
-        ->withQueryString();
+    $rows = getmsReportPaginate($rows, 20, $exportAll);
 
 
     return [
@@ -909,7 +911,8 @@ function getmsCandidateRegistrationReport(
 */
 
 function getmsCandidateHistoryReport(
-    array $filters
+    array $filters,
+    bool $exportAll = false
 ): array {
 
     $query = DB::table('candidate_course_requests as ccr')
@@ -1075,11 +1078,9 @@ function getmsCandidateHistoryReport(
 
         ->orderBy('c.name')
 
-        ->orderBy('ccr.id')
+        ->orderBy('ccr.id');
 
-        ->paginate(20)
-
-        ->withQueryString();
+    $rows = getmsReportPaginate($rows, 20, $exportAll);
 
 
     /*
@@ -1133,9 +1134,16 @@ function getmsCandidateHistoryReport(
         ->orderByDesc('ce.enrolled_at')
 
         ->orderByDesc('ce.id')
+        ->when($exportAll, fn ($q) => $q->limit(20001))
+        ->get();
 
-        ->get()
+    abort_if(
+        $exportAll && $enrollmentHistory->count() > 20000,
+        422,
+        'Too much enrollment history for one export. Please narrow the filters.'
+    );
 
+    $enrollmentHistory = $enrollmentHistory
         ->groupBy('candidate_course_request_id');
 
 
@@ -1161,7 +1169,8 @@ function getmsCandidateHistoryReport(
 */
 
 function getmsCourseEnrollmentReport(
-    array $filters
+    array $filters,
+    bool $exportAll = false
 ): array {
 
     $query = DB::table('course_enrollments as ce')
@@ -1352,11 +1361,9 @@ function getmsCourseEnrollmentReport(
 
         ->orderByDesc('ce.enrolled_at')
 
-        ->orderByDesc('ce.id')
+        ->orderByDesc('ce.id');
 
-        ->paginate(20)
-
-        ->withQueryString();
+    $rows = getmsReportPaginate($rows, 20, $exportAll);
 
 
     return [
@@ -1379,7 +1386,8 @@ function getmsCourseEnrollmentReport(
 */
 
 function getmsCandidatePoolReport(
-    array $filters
+    array $filters,
+    bool $exportAll = false
 ): array {
 
     $query = DB::table('candidate_course_requests as ccr')
@@ -1565,11 +1573,9 @@ function getmsCandidatePoolReport(
 
         ->orderBy('ccr.created_at')
 
-        ->orderBy('ccr.id')
+        ->orderBy('ccr.id');
 
-        ->paginate(20)
-
-        ->withQueryString();
+    $rows = getmsReportPaginate($rows, 20, $exportAll);
 
 
     /*
@@ -1625,12 +1631,17 @@ function getmsCandidatePoolReport(
         ->orderByDesc('ce.enrolled_at')
 
         ->orderByDesc('ce.id')
+        ->when($exportAll, fn ($q) => $q->limit(20001))
+        ->get();
 
-        ->get()
+    abort_if(
+        $exportAll && $enrollmentHistory->count() > 20000,
+        422,
+        'Too much enrollment history for one export. Please narrow the filters.'
+    );
 
-        ->groupBy(
-            'candidate_course_request_id'
-        );
+    $enrollmentHistory = $enrollmentHistory
+        ->groupBy('candidate_course_request_id');
 
 
     return [
@@ -1654,8 +1665,10 @@ function getmsCandidatePoolReport(
 |--------------------------------------------------------------------------
 */
 
-function getmsAttendanceReport(array $filters): array
-{
+function getmsAttendanceReport(
+    array $filters,
+    bool $exportAll = false
+): array {
     $query = DB::table('attendance_records as ar')
 
         ->join(
@@ -1894,11 +1907,9 @@ function getmsAttendanceReport(array $filters): array
 
         ->orderBy('cr.name')
 
-        ->orderBy('ar.id')
+        ->orderBy('ar.id');
 
-        ->paginate(20)
-
-        ->withQueryString();
+    $rows = getmsReportPaginate($rows, 20, $exportAll);
 
 
     return [
@@ -1921,7 +1932,8 @@ function getmsAttendanceReport(array $filters): array
 */
 
 function getmsCourseCompletionReport(
-    array $filters
+    array $filters,
+    bool $exportAll = false
 ): array {
 
     /*
@@ -2185,7 +2197,7 @@ function getmsCourseCompletionReport(
                 as completed_count,
 
             COALESCE(es.absent_count, 0)
-                as absent_enrollment_count,
+                as absent_count,
 
             COALESCE(es.pool_count, 0)
                 as pool_count,
@@ -2203,11 +2215,9 @@ function getmsCourseCompletionReport(
 
         ->orderByDesc('cs.start_date')
 
-        ->orderByDesc('cs.id')
+        ->orderByDesc('cs.id');
 
-        ->paginate(20)
-
-        ->withQueryString();
+    $rows = getmsReportPaginate($rows, 20, $exportAll);
 
 
     return [
@@ -2228,7 +2238,8 @@ function getmsCourseCompletionReport(
 */
 
 function getmsFinancialCostReport(
-    array $filters
+    array $filters,
+    bool $exportAll = false
 ): array {
 
     /*
@@ -2687,11 +2698,9 @@ function getmsFinancialCostReport(
 
         ->orderByDesc('cs.start_date')
 
-        ->orderByDesc('cs.id')
+        ->orderByDesc('cs.id');
 
-        ->paginate(20)
-
-        ->withQueryString();
+    $rows = getmsReportPaginate($rows, 20, $exportAll);
 
 
     return [
@@ -2917,7 +2926,8 @@ function getmsStatisticsAttendanceRate(
 */
 
 function getmsOfficeWiseReport(
-    array $filters
+    array $filters,
+    bool $exportAll = false
 ): array {
 
     /*
@@ -3294,7 +3304,7 @@ function getmsOfficeWiseReport(
                 as completed_count,
 
             COALESCE(es.absent_count, 0)
-                as absent_count,
+                as absent_enrollment_count,
 
             COALESCE(es.pool_count, 0)
                 as pool_count,
@@ -3317,11 +3327,9 @@ function getmsOfficeWiseReport(
 
         ->orderBy('o.name')
 
-        ->orderBy('o.id')
+        ->orderBy('o.id');
 
-        ->paginate(20)
-
-        ->withQueryString();
+    $rows = getmsReportPaginate($rows, 20, $exportAll);
 
 
     return [
@@ -3346,7 +3354,8 @@ function getmsOfficeWiseReport(
 */
 
 function getmsAnnualSummaryReport(
-    array $filters
+    array $filters,
+    bool $exportAll = false
 ): array {
 
     /*
@@ -4005,62 +4014,8 @@ Route::get('/reports', function (Request $request) {
 
 
     if ($report['available']) {
-
-        $reportData = match ($selectedReport) {
-
-            'candidate-registration' =>
-                getmsCandidateRegistrationReport(
-                    $filters
-                ),
-
-            'candidate-history' =>
-                getmsCandidateHistoryReport(
-                    $filters
-                ),
-
-            'course-enrollment' =>
-                getmsCourseEnrollmentReport(
-                    $filters
-                ),
-
-            'candidate-pool' =>
-                getmsCandidatePoolReport(
-                    $filters
-                ),
-
-            'attendance' =>
-                getmsAttendanceReport(
-                    $filters
-                ),
-
-
-            'course-completion' =>
-                getmsCourseCompletionReport(
-                    $filters
-                ),
-
-
-            'financial-cost' =>
-                getmsFinancialCostReport(
-                    $filters
-                ),
-
-            'office-wise' =>
-                getmsOfficeWiseReport(
-                    $filters
-                ),
-
-            'annual-summary' =>
-                getmsAnnualSummaryReport(
-                    $filters
-                ),
-
-            default => null,
-
-
-        };
+        $reportData = getmsGenerateReport($selectedReport, $filters);
     }
-
 
 
     return response()
@@ -4101,3 +4056,293 @@ Route::get('/reports', function (Request $request) {
 
 
 })->name('reports.index');
+
+
+/*
+|--------------------------------------------------------------------------
+| Shared Report Export Helpers
+|--------------------------------------------------------------------------
+*/
+
+function getmsReportFilterLabels(
+    array $report,
+    array $filters,
+    array $options
+): array {
+    $labels = [];
+
+    if ($filters['year'] !== null) {
+        $labels['Training Year'] = (string) (
+            $options['years']->firstWhere('id', $filters['year'])?->year
+            ?? $filters['year']
+        );
+    }
+
+    if ($filters['course'] !== null) {
+        $course = $options['courses']->firstWhere('id', $filters['course']);
+        $labels['Course'] = $course
+            ? $course->code . ' - ' . $course->name
+            : 'Course #' . $filters['course'];
+    }
+
+    if ($filters['office'] !== null) {
+        $office = $options['offices']->firstWhere('id', $filters['office']);
+        $labels['Office'] = $office
+            ? $office->code . ' - ' . $office->name
+            : 'Office #' . $filters['office'];
+    }
+
+    if ($filters['date_from'] !== null) {
+        $labels['Date From'] = $filters['date_from'];
+    }
+
+    if ($filters['date_to'] !== null) {
+        $labels['Date To'] = $filters['date_to'];
+    }
+
+    if ($filters['status'] !== null) {
+        $labels['Status'] = $report['statuses'][$filters['status']];
+    }
+
+    return $labels;
+}
+
+
+function getmsCheckReportExportLimit($user): void
+{
+    $key = 'getms:report-export:user:' . $user->id;
+
+    $maximumAttempts = 5;
+    $decaySeconds = 60;
+
+    $lock = Cache::lock($key . ':lock', 10);
+
+    $acquired = $lock->get(function () use (
+        $key,
+        $maximumAttempts,
+        $decaySeconds
+    ) {
+
+        if (RateLimiter::tooManyAttempts(
+            $key,
+            $maximumAttempts
+        )) {
+
+            $retryAfter = max(
+                1,
+                RateLimiter::availableIn($key)
+            );
+
+            abort(
+                429,
+                'Export limit reached. Please try again in '
+                    . $retryAfter . ' seconds.',
+                [
+                    'Retry-After' => (string) $retryAfter,
+                ]
+            );
+        }
+
+        RateLimiter::increment(
+            $key,
+            $decaySeconds
+        );
+
+        return true;
+    });
+
+    abort_unless(
+        $acquired,
+        429,
+        'Another export request is being processed. Please try again.',
+        ['Retry-After' => '1']
+    );
+}
+
+
+function getmsReportExportContext(Request $request): array
+{
+    $user = getmsReportActor($request);
+
+    getmsCheckReportExportLimit($user);
+
+    $reportTypes = getmsReportTypes();
+
+    $validated = $request->validate([
+        'report' => ['required', 'string', Rule::in(array_keys($reportTypes))],
+    ]);
+
+    $selectedReport = $validated['report'];
+    $report = $reportTypes[$selectedReport];
+
+    abort_unless($report['available'], 404);
+
+    $filters = getmsValidateReportFilters($request, $report);
+
+    $options = getmsReportFilterOptions();
+    $filterLabels = getmsReportFilterLabels($report, $filters, $options);
+
+    return compact('user', 'selectedReport', 'report', 'filters', 'filterLabels');
+}
+
+function getmsAuditReportExport(
+    $user,
+    string $format,
+    string $report,
+    array $filters
+): void {
+    DB::table('management_audits')->insert([
+        'actor_id' => $user->id,
+        'action' => 'export_' . $format,
+        'entity' => 'report:' . $report,
+        'entity_id' => $filters['year'] ?? 0,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+}
+
+
+
+/*
+|--------------------------------------------------------------------------
+| PDF Export
+|--------------------------------------------------------------------------
+*/
+
+Route::post('/reports/export/pdf', function (Request $request) {
+    $context = getmsReportExportContext($request);
+
+    $reportData = getmsGenerateReport(
+        $context['selectedReport'],
+        $context['filters'],
+        true
+    );
+
+    $generatedAt = now('Asia/Colombo');
+    $reportTemplate = 'reports.partials.' . $context['selectedReport'];
+
+    $pdf = Pdf::loadView('reports.pdf', array_merge($context, [
+        'reportData' => $reportData,
+        'generatedAt' => $generatedAt,
+        'reportTemplate' => $reportTemplate,
+        'isPdf' => true,
+    ]))
+        ->setPaper('a4', 'landscape')
+        ->setOption([
+            'isRemoteEnabled' => false,
+            'isPhpEnabled' => false,
+            'isJavascriptEnabled' => false,
+        ]);
+
+    $fileName = 'GETMS-' . $context['selectedReport']
+        . '-' . $generatedAt->format('Ymd-His') . '.pdf';
+
+    $response = $pdf->download($fileName);
+
+    getmsAuditReportExport(
+        $context['user'], 'pdf', $context['selectedReport'], $context['filters']
+    );
+
+    $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
+    $response->headers->set('Pragma', 'no-cache');
+    $response->headers->set('X-Content-Type-Options', 'nosniff');
+    $response->headers->set('Referrer-Policy', 'no-referrer');
+
+    return $response;
+})->middleware('throttle:30,1')->name('reports.export.pdf');
+
+/*
+|--------------------------------------------------------------------------
+| Excel Export
+|--------------------------------------------------------------------------
+*/
+
+Route::post('/reports/export/excel', function (Request $request) {
+    $context = getmsReportExportContext($request);
+
+    // Excel is enabled only when the companion service and dependency exist.
+    abort_unless(
+        class_exists(ReportExcelExporter::class) && class_exists(Xlsx::class),
+        503,
+        'Excel export is not installed.'
+    );
+
+    $reportData = getmsGenerateReport(
+        $context['selectedReport'],
+        $context['filters'],
+        true
+    );
+
+    $generatedAt = now('Asia/Colombo');
+    $spreadsheet = (new ReportExcelExporter())->build(
+        $context['selectedReport'],
+        $context['report']['title'],
+        $reportData,
+        $context['filterLabels'],
+        $context['user']->name
+    );
+
+    $path = null;
+
+    try {
+        // This directory is outside public/ and covered by the existing gitignore.
+        $directory = storage_path('app/private/report-exports');
+
+        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+            throw new \RuntimeException('Unable to create private export directory.');
+        }
+
+        if (is_link($directory)) {
+            throw new \RuntimeException(
+                'Invalid private export directory.'
+            );
+        }
+
+        $temporaryPath = $directory
+            . DIRECTORY_SEPARATOR
+            . 'getms_excel_'
+            . bin2hex(random_bytes(16))
+            . '.tmp';
+
+        $handle = fopen($temporaryPath, 'xb');
+
+        if ($handle === false) {
+            throw new \RuntimeException(
+                'Unable to create private export file.'
+            );
+        }
+
+        $path = $temporaryPath;
+
+        fclose($handle);
+
+        $writer = new Xlsx($spreadsheet);
+        $writer->setPreCalculateFormulas(false);
+        $writer->save($path);
+
+        getmsAuditReportExport(
+            $context['user'], 'excel', $context['selectedReport'], $context['filters']
+        );
+
+        $fileName = 'GETMS-' . $context['selectedReport']
+            . '-' . $generatedAt->format('Ymd-His') . '.xlsx';
+
+        clearstatcache(true, $path);
+
+        return response()->download($path, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
+            'X-Content-Type-Options' => 'nosniff',
+            'Referrer-Policy' => 'no-referrer',
+        ])->deleteFileAfterSend(true);
+    } catch (\Throwable $exception) {
+        if (is_string($path) && is_file($path)) {
+            unlink($path);
+        }
+
+        throw $exception;
+    } finally {
+        $spreadsheet->disconnectWorksheets();
+    }
+})->middleware('throttle:30,1')->name('reports.export.excel');

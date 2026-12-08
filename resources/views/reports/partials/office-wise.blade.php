@@ -334,7 +334,8 @@
                             $row->total_requests
                         ) }}
 
-                        <details style="margin-top:8px;">
+                        <details style="margin-top:8px;"
+                                @if($isPdf ?? false) open @endif>
 
                             <summary
                                 class="report-history-toggle">

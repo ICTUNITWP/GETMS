@@ -242,3 +242,131 @@ Artisan::command(
     ->dailyAt('00:05')
     ->timezone('Asia/Colombo')
     ->withoutOverlapping();
+
+/*
+|--------------------------------------------------------------------------
+| Temporary Report Export Cleanup
+|--------------------------------------------------------------------------
+*/
+
+Artisan::command(
+    'getms:cleanup-report-exports {--dry-run}',
+    function () {
+
+        $directory = storage_path(
+            'app/private/report-exports'
+        );
+
+        if (!is_dir($directory)) {
+
+            $this->info(
+                'No temporary report export directory found.'
+            );
+
+            return 0;
+        }
+
+        if (is_link($directory)) {
+
+            $this->error(
+                'Invalid report export directory.'
+            );
+
+            return 1;
+        }
+
+        $cutoff = now()->subHours(24)->timestamp;
+
+        $eligibleCount = 0;
+        $deletedCount = 0;
+        $failedCount = 0;
+
+        foreach (
+            new \DirectoryIterator($directory)
+            as $file
+        ) {
+
+            if (
+                $file->isDot() ||
+                $file->isLink() ||
+                !$file->isFile()
+            ) {
+                continue;
+            }
+
+            $filename = $file->getFilename();
+
+            if (!preg_match(
+                '/^getms_excel_[a-f0-9]{32}\.tmp$/D',
+                $filename
+            )) {
+                continue;
+            }
+
+            if ($file->getMTime() >= $cutoff) {
+                continue;
+            }
+
+            $eligibleCount++;
+
+            if ($this->option('dry-run')) {
+                continue;
+            }
+
+            if (@unlink($file->getPathname())) {
+
+                $deletedCount++;
+
+            } else {
+
+                $failedCount++;
+
+            }
+        }
+
+        if ($this->option('dry-run')) {
+
+            $this->info(
+                $eligibleCount
+                . ' temporary export file(s) eligible for cleanup.'
+            );
+
+            return 0;
+        }
+
+        $this->info(
+            $deletedCount
+            . ' temporary export file(s) deleted.'
+        );
+
+        if ($failedCount > 0) {
+
+            $this->warn(
+                $failedCount
+                . ' temporary export file(s) could not be deleted.'
+            );
+
+            return 1;
+        }
+
+        return 0;
+
+    }
+
+)->purpose(
+    'Remove abandoned temporary report export files'
+);
+
+
+/*
+|--------------------------------------------------------------------------
+| Scheduled Report Export Cleanup
+|--------------------------------------------------------------------------
+*/
+
+\Illuminate\Support\Facades\Schedule::command(
+    'getms:cleanup-report-exports'
+)
+    ->dailyAt('02:15')
+    ->timezone('Asia/Colombo')
+    ->withoutOverlapping();
