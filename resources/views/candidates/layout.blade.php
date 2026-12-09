@@ -323,6 +323,113 @@
             }
 
         }
+
+        /* =========================================
+        Office Coordinator Reports
+        ========================================= */
+
+        .oc-report-option {
+            display: block;
+            padding: 24px;
+            background: #FFFFFF;
+            border: 2px solid #E2E8F0;
+            border-radius: 10px;
+            text-decoration: none;
+            color: #1E293B;
+            transition: background 0.2s, border-color 0.2s;
+        }
+
+        .oc-report-option:hover {
+            border-color: #16A6A0;
+            background: #F6F9FB;
+        }
+
+        .oc-report-option.selected {
+            background: #E7F5F4;
+            border-color: #087E8B;
+        }
+
+        .oc-report-option h3 {
+            color: #0F4C5C;
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .oc-report-option p {
+            font-size: 14px;
+            color: #64748B;
+            line-height: 1.6;
+        }
+
+        .oc-report-icon {
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            width: 42px;
+            height: 42px;
+            border-radius: 8px;
+            background: #087E8B;
+            color: #FFFFFF;
+            font-weight: bold;
+        }
+
+        .oc-export-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .oc-export-actions form {
+            margin: 0;
+        }
+
+        .oc-excel-button {
+            background: #0F4C5C;
+        }
+
+        .oc-excel-button:hover {
+            background: #087E8B;
+        }
+
+        .oc-report-filters {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            padding: 16px;
+            border-radius: 8px;
+            background: #F6F9FB;
+            border: 1px solid #E2E8F0;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .oc-report-status {
+            display: inline-block;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: bold;
+            border-radius: 20px;
+        }
+
+        .oc-report-status.valid {
+            background: #E7F5F4;
+            color: #0F4C5C;
+        }
+
+        .oc-report-status.cancelled {
+            background: #FEE2E2;
+            color: #991B1B;
+        }
+
+        @media (max-width: 800px) {
+
+            .oc-report-filters {
+                grid-template-columns: 1fr;
+            }
+
+        }
+
     </style>
 
 </head>
@@ -358,6 +465,16 @@
         Candidate List
 
     </a>
+
+    <a href="{{ route('oc.reports.index') }}"
+    class="{{ request()->routeIs('oc.reports.*')
+            ? 'active'
+            : '' }}">
+
+        Reports
+
+    </a>
+
 
     <form method="POST" action="/logout">
 

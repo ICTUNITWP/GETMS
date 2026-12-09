@@ -96,3 +96,4 @@ require __DIR__.'/attendance.php';
 require __DIR__.'/costs.php';
 require __DIR__.'/reports.php';
 require __DIR__.'/office-coordinator.php';
+require __DIR__.'/oc-reports.php';
