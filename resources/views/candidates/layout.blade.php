@@ -430,6 +430,97 @@
 
         }
 
+        /* =========================================
+        Office Coordinator My Profile
+        ========================================= */
+
+        .oc-profile-header {
+            display: flex;
+            align-items: center;
+            gap: 25px;
+            padding: 30px;
+            border-top: 5px solid #087E8B;
+        }
+
+        .oc-profile-avatar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 90px;
+            height: 90px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            background: #E7F5F4;
+            border: 2px solid #16A6A0;
+            color: #0F4C5C;
+            font-size: 36px;
+            font-weight: bold;
+        }
+
+        .oc-profile-identity {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .oc-profile-identity h2 {
+            color: #0F4C5C;
+            margin: 0 0 8px;
+            font-size: 25px;
+        }
+
+        .oc-profile-identity p {
+            margin: 6px 0;
+        }
+
+        .oc-profile-active {
+            display: inline-block;
+            padding: 6px 12px;
+            background: #E7F5F4;
+            color: #0F4C5C;
+            font-size: 12px;
+            font-weight: bold;
+            border-radius: 20px;
+        }
+
+        .oc-security-pending {
+            display: inline-block;
+            padding: 6px 12px;
+            background: #FEF3C7;
+            color: #92400E;
+            font-size: 12px;
+            font-weight: bold;
+            border-radius: 20px;
+        }
+
+        .oc-security-development {
+            display: inline-block;
+            padding: 6px 12px;
+            background: #F1F5F9;
+            color: #475569;
+            font-size: 12px;
+            font-weight: bold;
+            border-radius: 20px;
+        }
+
+        .oc-security-table td {
+            vertical-align: middle;
+        }
+
+        @media (max-width: 800px) {
+
+            .oc-profile-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .oc-profile-avatar {
+                width: 75px;
+                height: 75px;
+                font-size: 30px;
+            }
+
+        }
+
     </style>
 
 </head>
@@ -475,6 +566,14 @@
 
     </a>
 
+    <a href="{{ route('oc.profile') }}"
+    class="{{ request()->routeIs('oc.profile')
+            ? 'active'
+            : '' }}">
+
+        My Profile
+
+    </a>
 
     <form method="POST" action="/logout">
 
