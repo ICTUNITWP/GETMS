@@ -185,6 +185,144 @@
             }
         }
 
+        /* =========================================
+        Candidate List and Details
+        ========================================= */
+
+        .section-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .action-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .btn-primary,
+        .btn-secondary,
+        .btn-small {
+            display: inline-block;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .btn-primary {
+            background: #087E8B;
+            color: #FFFFFF;
+            padding: 12px 18px;
+            border: 1px solid #087E8B;
+        }
+
+        .btn-primary:hover {
+            background: #0F4C5C;
+        }
+
+        .btn-secondary {
+            background: #FFFFFF;
+            color: #087E8B;
+            border: 1px solid #087E8B;
+            padding: 11px 17px;
+        }
+
+        .btn-secondary:hover {
+            background: #E7F5F4;
+        }
+
+        .btn-small {
+            color: #0F4C5C;
+            background: #E7F5F4;
+            border: 1px solid #16A6A0;
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+
+        .btn-small:hover {
+            color: #FFFFFF;
+            background: #087E8B;
+        }
+
+        .count-badge {
+            display: inline-block;
+            background: #E7F5F4;
+            color: #0F4C5C;
+            font-weight: bold;
+            border-radius: 20px;
+            padding: 5px 12px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            width: 100%;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #64748B;
+            padding: 30px;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+        }
+
+        .detail-field {
+            padding: 16px;
+            background: #F6F9FB;
+            border: 1px solid #E2E8F0;
+            border-radius: 6px;
+            overflow-wrap: anywhere;
+        }
+
+        .detail-field span {
+            display: block;
+            color: #64748B;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+
+        .detail-field strong {
+            color: #1E293B;
+            font-size: 15px;
+        }
+
+        .information-box {
+            background: #E7F5F4;
+            color: #0F4C5C;
+            border-left: 4px solid #16A6A0;
+            border-radius: 6px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+
+        .information-box p {
+            margin-bottom: 0;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 800px) {
+
+            .details-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .section-heading {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+        }
     </style>
 
 </head>
@@ -212,7 +350,10 @@
     </a>
 
     <a href="{{ route('candidates.list') }}"
-       class="{{ request()->routeIs('candidates.list') ? 'active' : '' }}">
+    class="{{ request()->routeIs(
+        'candidates.list',
+        'candidates.show'
+    ) ? 'active' : '' }}">
 
         Candidate List
 

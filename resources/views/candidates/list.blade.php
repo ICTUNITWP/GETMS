@@ -12,34 +12,57 @@
 
 <div class="card">
 
+    <h3>{{ $office->name }}</h3>
+
+    <p class="muted">
+        Office Code: {{ $office->code }}
+    </p>
+
+</div>
+
+<div class="card">
+
+    <h2>Search and Filter</h2>
+
     <form method="GET"
-          action="{{ route('candidates.list') }}">
+          action="{{ route('candidates.list') }}"
+          autocomplete="off">
 
         <div class="form-grid">
 
             <div>
 
-                <label>Search Candidate Name</label>
+                <label for="search">
+                    Candidate Name
+                </label>
 
                 <input type="text"
+                       id="search"
                        name="search"
-                       value="{{ request('search') }}"
+                       maxlength="100"
+                       value="{{ $filters['search'] ?? '' }}"
                        placeholder="Enter candidate name">
 
             </div>
 
             <div>
 
-                <label>Training Year</label>
+                <label for="year">
+                    Training Year
+                </label>
 
-                <select name="year">
+                <select name="year" id="year">
 
-                    <option value="">All Years</option>
+                    <option value="">
+                        All Years
+                    </option>
 
                     @foreach($years as $year)
 
                         <option value="{{ $year->year }}"
-                            @selected(request('year') == $year->year)>
+                            @selected(
+                                ($filters['year'] ?? '') == $year->year
+                            )>
 
                             {{ $year->year }}
 
@@ -51,18 +74,52 @@
 
             </div>
 
+            <div>
+
+                <label for="course_id">
+                    Requested Course
+                </label>
+
+                <select name="course_id" id="course_id">
+
+                    <option value="">
+                        All Courses
+                    </option>
+
+                    @foreach($courses as $course)
+
+                        <option value="{{ $course->id }}"
+                            @selected(
+                                ($filters['course_id'] ?? '') == $course->id
+                            )>
+
+                            {{ $course->code }} -
+                            {{ $course->name }}
+
+                        </option>
+
+                    @endforeach
+
+                </select>
+
+            </div>
+
         </div>
 
-        <br>
+        <div class="action-row">
 
-        <button type="submit">Search</button>
+            <button type="submit">
+                Search
+            </button>
 
-        <a href="{{ route('candidates.list') }}"
-           style="margin-left:15px;color:#087E8B">
+            <a href="{{ route('candidates.list') }}"
+               class="btn-secondary">
 
-            Reset
+                Reset Filters
 
-        </a>
+            </a>
+
+        </div>
 
     </form>
 
@@ -70,11 +127,29 @@
 
 <div class="card">
 
-    <h2>Registered Candidates</h2>
+    <div class="section-heading">
 
-    <p>
-        Total Records: {{ $candidates->total() }}
-    </p>
+        <div>
+
+            <h2>Registered Candidates</h2>
+
+            <p class="muted">
+
+                Total Records:
+                {{ number_format($candidates->total()) }}
+
+            </p>
+
+        </div>
+
+        <a href="{{ route('candidates.register') }}"
+           class="btn-primary">
+
+            + Register Candidate
+
+        </a>
+
+    </div>
 
     <div class="table-wrapper">
 
@@ -85,12 +160,22 @@
                 <tr>
 
                     <th>No.</th>
-                    <th>Full Name</th>
+
+                    <th>Candidate Name</th>
+
                     <th>NIC</th>
+
                     <th>Designation</th>
+
                     <th>Department</th>
+
                     <th>Year</th>
+
+                    <th>Requested Courses</th>
+
                     <th>Registered Date</th>
+
+                    <th>Action</th>
 
                 </tr>
 
@@ -103,21 +188,71 @@
                     <tr>
 
                         <td>
+
                             {{ $candidates->firstItem() + $loop->index }}
+
                         </td>
 
-                        <td>{{ $candidate->name }}</td>
+                        <td>
 
-                        <td>{{ $candidate->nic }}</td>
+                            {{ $candidate->name }}
 
-                        <td>{{ $candidate->designation }}</td>
+                        </td>
 
-                        <td>{{ $candidate->department ?? '-' }}</td>
+                        <td style="white-space: nowrap;">
 
-                        <td>{{ $candidate->year }}</td>
+                            {{ $candidate->masked_nic }}
+
+                        </td>
 
                         <td>
-                            {{ \Carbon\Carbon::parse($candidate->created_at)->format('Y-m-d') }}
+
+                            {{ $candidate->designation }}
+
+                        </td>
+
+                        <td>
+
+                            {{ $candidate->department ?: '-' }}
+
+                        </td>
+
+                        <td>
+
+                            {{ $candidate->year }}
+
+                        </td>
+
+                        <td>
+
+                            <span class="count-badge">
+
+                                {{ $candidate->requested_courses }}
+
+                            </span>
+
+                        </td>
+
+                        <td>
+
+                            {{ \Carbon\Carbon::parse(
+                                $candidate->created_at
+                            )->format('Y-m-d') }}
+
+                        </td>
+
+                        <td>
+
+                            <a href="{{ route(
+                                'candidates.show',
+                                ['registration' => $candidate->id]
+                            ) }}"
+                               class="btn-small">
+
+                                View Details
+
+                            </a>
+
                         </td>
 
                     </tr>
@@ -126,8 +261,11 @@
 
                     <tr>
 
-                        <td colspan="7">
-                            No candidates found.
+                        <td colspan="9"
+                            class="empty-state">
+
+                            No registered candidates found.
+
                         </td>
 
                     </tr>
@@ -140,28 +278,54 @@
 
     </div>
 
-    <div class="pagination">
+    @if($candidates->total() > 0)
 
-        @if($candidates->previousPageUrl())
+        <div class="pagination">
 
-            <a href="{{ $candidates->previousPageUrl() }}">
-                Previous
-            </a>
+            <p class="muted">
 
-        @endif
+                Showing
+                {{ $candidates->firstItem() ?? 0 }}
+                to
+                {{ $candidates->lastItem() ?? 0 }}
+                of
+                {{ $candidates->total() }}
+                records.
 
-        Page {{ $candidates->currentPage() }}
-        of {{ $candidates->lastPage() }}
+            </p>
 
-        @if($candidates->nextPageUrl())
+            @if($candidates->previousPageUrl())
 
-            <a href="{{ $candidates->nextPageUrl() }}">
-                Next
-            </a>
+                <a href="{{ $candidates->previousPageUrl() }}"
+                   class="btn-secondary">
 
-        @endif
+                    Previous
 
-    </div>
+                </a>
+
+            @endif
+
+            <span class="muted">
+
+                Page {{ $candidates->currentPage() }}
+                of {{ $candidates->lastPage() }}
+
+            </span>
+
+            @if($candidates->nextPageUrl())
+
+                <a href="{{ $candidates->nextPageUrl() }}"
+                   class="btn-secondary">
+
+                    Next
+
+                </a>
+
+            @endif
+
+        </div>
+
+    @endif
 
 </div>
 

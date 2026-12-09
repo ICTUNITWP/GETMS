@@ -95,11 +95,6 @@ Route::get('/candidates/register', function (Request $request) {
 
 })->name('candidates.register');
 
-/*
-|--------------------------------------------------------------------------
-| Save Candidate Registration
-|--------------------------------------------------------------------------
-*/
 
 /*
 |--------------------------------------------------------------------------
@@ -570,11 +565,45 @@ Route::get('/candidates/list', function (Request $request) {
 
     $user = getmsCandidateActor($request);
 
+    $validator = \Illuminate\Support\Facades\Validator::make(
+        $request->query(),
+        [
+            'search' => 'nullable|string|max:100',
+            'year' => 'nullable|integer|min:2000|max:2100',
+            'course_id' => 'nullable|integer|min:1',
+            'page' => 'nullable|integer|min:1',
+        ]
+    );
+
+    if ($validator->fails()) {
+
+        return redirect()
+            ->route('candidates.list')
+            ->withErrors($validator);
+    }
+
+    $filters = $validator->validated();
+
+    unset($filters['page']);
+
+    $office = DB::table('offices')
+        ->where('id', $user->office_id)
+        ->where('active', true)
+        ->select('id', 'code', 'name')
+        ->first();
+
+    abort_unless($office, 403);
+
     $query = DB::table('candidate_registrations as cr')
+
         ->join('candidates as c', 'c.id', '=', 'cr.candidate_id')
+
         ->join('training_years as ty', 'ty.id', '=', 'cr.training_year_id')
-        ->where('cr.office_id', $user->office_id)
+
+        ->where('cr.office_id', $office->id)
+
         ->where('cr.status', 'registered')
+
         ->select(
             'cr.id',
             'cr.name',
@@ -583,48 +612,350 @@ Route::get('/candidates/list', function (Request $request) {
             'c.nic_encrypted',
             'ty.year',
             'cr.created_at'
+        )
+
+        ->selectSub(
+            DB::table('candidate_course_requests as ccr')
+                ->selectRaw('COUNT(*)')
+                ->whereColumn('ccr.registration_id', 'cr.id'),
+            'requested_courses'
         );
 
-    $filters = $request->validate([
-        'search' => 'nullable|string|max:100',
-        'year' => 'nullable|integer|min:2000|max:2100'
-    ]);
+    /*
+    |--------------------------------------------------------------------------
+    | Search by Candidate Name
+    |--------------------------------------------------------------------------
+    */
 
     if (!empty($filters['search'])) {
+
         $query->where(
             'cr.name',
             'like',
-            '%' . $filters['search'] . '%'
+            '%' . trim($filters['search']) . '%'
         );
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Filter by Training Year
+    |--------------------------------------------------------------------------
+    */
+
     if (!empty($filters['year'])) {
+
         $query->where('ty.year', $filters['year']);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Filter by Requested Course
+    |--------------------------------------------------------------------------
+    */
+
+    if (!empty($filters['course_id'])) {
+
+        $query->whereExists(function ($subQuery) use ($filters) {
+
+            $subQuery->selectRaw('1')
+
+                ->from('candidate_course_requests as ccr')
+
+                ->join(
+                    'course_offerings as co',
+                    'co.id',
+                    '=',
+                    'ccr.course_offering_id'
+                )
+
+                ->whereColumn(
+                    'ccr.registration_id',
+                    'cr.id'
+                )
+
+                ->where(
+                    'co.course_id',
+                    $filters['course_id']
+                );
+        });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pagination
+    |--------------------------------------------------------------------------
+    */
+
     $candidates = $query
+
+        ->orderByDesc('ty.year')
+
         ->orderByDesc('cr.id')
+
         ->paginate(20)
-        ->withQueryString();
+
+        ->appends($filters);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Mask Candidate NIC
+    |--------------------------------------------------------------------------
+    */
 
     $candidates->getCollection()->transform(function ($candidate) {
 
-        $candidate->nic =
-            Crypt::decryptString($candidate->nic_encrypted);
+        $nic = Crypt::decryptString(
+            $candidate->nic_encrypted
+        );
+
+        $candidate->masked_nic =
+
+            str_repeat('*', max(0, strlen($nic) - 4))
+
+            . substr($nic, -4);
 
         unset($candidate->nic_encrypted);
 
         return $candidate;
     });
 
+    /*
+    |--------------------------------------------------------------------------
+    | Available Year Filters
+    |--------------------------------------------------------------------------
+    */
+
     $years = DB::table('training_years')
+
         ->orderByDesc('year')
+
+        ->select('id', 'year')
+
         ->get();
 
-    return view('candidates.list', compact(
-        'user',
-        'candidates',
-        'years'
-    ));
+    /*
+    |--------------------------------------------------------------------------
+    | Available Course Filters
+    |--------------------------------------------------------------------------
+    */
+
+    $courses = DB::table('candidate_course_requests as ccr')
+
+        ->join(
+            'candidate_registrations as cr',
+            'cr.id',
+            '=',
+            'ccr.registration_id'
+        )
+
+        ->join(
+            'course_offerings as co',
+            'co.id',
+            '=',
+            'ccr.course_offering_id'
+        )
+
+        ->join(
+            'courses as c',
+            'c.id',
+            '=',
+            'co.course_id'
+        )
+
+        ->where('cr.office_id', $office->id)
+
+        ->where('cr.status', 'registered')
+
+        ->select(
+            'c.id',
+            'c.code',
+            'c.name'
+        )
+
+        ->distinct()
+
+        ->orderBy('c.name')
+
+        ->get();
+
+    return response()
+
+        ->view('candidates.list', compact(
+            'user',
+            'office',
+            'candidates',
+            'years',
+            'courses',
+            'filters'
+        ))
+
+        ->header(
+            'Cache-Control',
+            'private, no-store, max-age=0'
+        )
+
+        ->header(
+            'Referrer-Policy',
+            'no-referrer'
+        );
 
 })->name('candidates.list');
+
+
+/*
+|--------------------------------------------------------------------------
+| Office Candidate Registration Details
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/candidates/{registration}', function (
+    Request $request,
+    $registration
+) {
+
+    $user = getmsCandidateActor($request);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Retrieve Authorized Registration
+    |--------------------------------------------------------------------------
+    */
+
+    $candidate = DB::table('candidate_registrations as cr')
+
+        ->join(
+            'candidates as c',
+            'c.id',
+            '=',
+            'cr.candidate_id'
+        )
+
+        ->join(
+            'training_years as ty',
+            'ty.id',
+            '=',
+            'cr.training_year_id'
+        )
+
+        ->join(
+            'offices as o',
+            'o.id',
+            '=',
+            'cr.office_id'
+        )
+
+        ->where('cr.id', $registration)
+
+        ->where('cr.office_id', $user->office_id)
+
+        ->where('cr.status', 'registered')
+
+        ->where('o.active', true)
+
+        ->select(
+            'cr.id',
+            'cr.name',
+            'cr.designation',
+            'cr.department',
+            'cr.contact_number',
+            'cr.email',
+            'cr.offline_approval_confirmed',
+            'cr.created_at',
+            'cr.training_year_id',
+            'c.nic_encrypted',
+            'ty.year',
+            'o.code as office_code',
+            'o.name as office_name'
+        )
+
+        ->first();
+
+    abort_unless($candidate, 404);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Decrypt Candidate NIC
+    |--------------------------------------------------------------------------
+    */
+
+    $candidate->nic = Crypt::decryptString(
+        $candidate->nic_encrypted
+    );
+
+    unset($candidate->nic_encrypted);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Retrieve Requested Courses
+    |--------------------------------------------------------------------------
+    */
+
+    $requestedCourses = DB::table('candidate_course_requests as ccr')
+
+        ->join(
+            'candidate_registrations as cr',
+            'cr.id',
+            '=',
+            'ccr.registration_id'
+        )
+
+        ->join(
+            'course_offerings as co',
+            'co.id',
+            '=',
+            'ccr.course_offering_id'
+        )
+
+        ->join(
+            'courses as c',
+            'c.id',
+            '=',
+            'co.course_id'
+        )
+
+        ->where('ccr.registration_id', $candidate->id)
+
+        ->where('cr.office_id', $user->office_id)
+
+        ->where('cr.status', 'registered')
+
+        ->where(
+            'co.training_year_id',
+            $candidate->training_year_id
+        )
+
+        ->select(
+            'c.code',
+            'c.name'
+        )
+
+        ->orderBy('c.name')
+
+        ->get();
+
+    /*
+    |--------------------------------------------------------------------------
+    | Display Read-Only Details
+    |--------------------------------------------------------------------------
+    */
+
+    return response()
+
+        ->view('candidates.show', compact(
+            'user',
+            'candidate',
+            'requestedCourses'
+        ))
+
+        ->header(
+            'Cache-Control',
+            'private, no-store, max-age=0'
+        )
+
+        ->header(
+            'Referrer-Policy',
+            'no-referrer'
+        );
+
+})->whereNumber('registration')
+  ->name('candidates.show');
