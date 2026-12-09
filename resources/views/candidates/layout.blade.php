@@ -522,7 +522,7 @@
         }
 
     </style>
-
+<link rel="stylesheet" href="{{ asset('css/getms-modern.css') }}">
 </head>
 
 <body>

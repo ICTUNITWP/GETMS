@@ -280,132 +280,91 @@
         <table class="oc-security-table">
 
             <thead>
-
                 <tr>
-
                     <th>Security Control</th>
-
                     <th>Required Policy</th>
-
                     <th>Development Status</th>
-
                 </tr>
-
             </thead>
 
             <tbody>
 
                 <tr>
-
                     <td>Multi-Factor Authentication</td>
 
                     <td>Mandatory</td>
 
                     <td>
-
                         <span class="oc-security-pending">
-
-                            Keep unchanged
-
+                            Pending Implementation
                         </span>
-
                     </td>
-
                 </tr>
 
                 <tr>
-
                     <td>Inactivity Timeout</td>
 
                     <td>30 Minutes</td>
 
                     <td>
-
-                        <span class="oc-security-pending">
-
+                        <span class="oc-profile-active">
                             Enforced
-
                         </span>
-
                     </td>
-
                 </tr>
 
                 <tr>
-
                     <td>Concurrent Login Sessions</td>
 
                     <td>One Active Session</td>
 
                     <td>
-
-                        <span class="oc-security-pending">
-
+                        <span class="oc-profile-active">
                             Enforced
-
                         </span>
-
                     </td>
-
                 </tr>
 
                 <tr>
-
                     <td>Failed Login Attempts</td>
 
                     <td>5 Attempts</td>
 
                     <td>
-
-                        <span class="oc-security-development">
-
-                            Development Rate Limiter
-
+                        <span class="oc-profile-active">
+                            Enforced
                         </span>
-
                     </td>
-
                 </tr>
 
                 <tr>
-
                     <td>Account Lockout Duration</td>
 
                     <td>15 Minutes</td>
 
                     <td>
-
-                        <span class="oc-security-development">
-
-                            Development Rate Limiter
-
+                        <span class="oc-profile-active">
+                            Enforced
                         </span>
-
                     </td>
-
                 </tr>
 
                 <tr>
-
                     <td>Self-Service Password Reset</td>
 
                     <td>Not Permitted</td>
 
                     <td>
-
                         <span class="oc-profile-active">
-
-                            Keep unchanged
-
+                            Restricted
                         </span>
-
                     </td>
-
                 </tr>
 
             </tbody>
 
         </table>
+
 
     </div>
 

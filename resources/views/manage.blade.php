@@ -4,6 +4,7 @@
             <meta charset="utf-8">
             <title>{{ $title }} | GETMS</title>
             <style>body{font:16px Arial;margin:0;background:#F6F9FB;color:#1E293B}aside{position:fixed;width:230px;height:100%;background:#0F4C5C;color:white;padding:20px;box-sizing:border-box}aside a{display:block;color:white;padding:12px 0;text-decoration:none}main{margin-left:230px;padding:32px}section{background:white;padding:24px;margin-bottom:20px;border-radius:8px}input,select{padding:10px;border:1px solid #cbd5e1;border-radius:4px;width:95%}label{display:block;margin:10px 0}button{background:#087E8B;color:white;border:0;padding:10px 16px;border-radius:4px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid #ddd}</style>
+        <link rel="stylesheet" href="{{ asset('css/getms-modern.css') }}">
         </head>
         <body>
             <aside>
