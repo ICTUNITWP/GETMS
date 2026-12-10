@@ -60,8 +60,25 @@ main h2 {
 
 main h3 { font-weight: 650; color: var(--text); }
 
-main a { color: var(--teal-600); }
-main a:hover { color: var(--teal-900); }
+main a:not(:where(
+    .btn,
+    .btn-primary,
+    .btn-secondary,
+    .btn-small,
+    .btn-danger
+)) {
+    color: var(--teal-600);
+}
+
+main a:not(:where(
+    .btn,
+    .btn-primary,
+    .btn-secondary,
+    .btn-small,
+    .btn-danger
+)):hover {
+    color: var(--teal-900);
+}
 
 .muted { color: var(--muted); }
 
@@ -405,4 +422,126 @@ body > main:first-child form > p {
     aside { display: none; }
     main { margin: 0; padding: 0; }
     .card, main > section { box-shadow: none; }
+}
+
+/* ==========================================
+   GETMS Layout Compatibility Improvements
+   ========================================== */
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+}
+
+/* Login page spacing */
+
+body:not(:has(aside)) {
+    padding: 16px;
+}
+
+/* Management form compatibility */
+
+main > section input,
+main > section select {
+    max-width: 100%;
+}
+
+/* Responsive layout */
+
+@media screen and (max-width: 800px) {
+
+    aside {
+        position: static;
+        width: 100%;
+        height: auto;
+    }
+
+    main {
+        width: 100%;
+        margin-left: 0;
+        padding: 16px;
+    }
+
+    main > section {
+        padding: 16px;
+        overflow-x: auto;
+    }
+
+    .table-wrapper {
+        overflow-x: auto;
+    }
+
+    .form-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}
+
+/* Small mobile screens */
+
+@media screen and (max-width: 480px) {
+
+    body > main:first-child {
+        padding: 24px 20px;
+        margin: 16px auto;
+    }
+
+    main > section,
+    .card {
+        padding: 16px;
+    }
+
+}
+
+/* ==========================================
+   GETMS Unified Sidebar Layout
+   ========================================== */
+
+:root {
+    --sidebar-width: 250px;
+}
+
+/* Desktop layout */
+
+@media screen and (min-width: 801px) {
+
+    body:has(> aside) > aside {
+        width: var(--sidebar-width);
+        height: 100vh;
+        position: fixed;
+        top: 0;
+        left: 0;
+        overflow-y: auto;
+    }
+
+    body:has(> aside) > main {
+        margin-left: var(--sidebar-width);
+        width: auto;
+        padding: 32px;
+        min-width: 0;
+    }
+
+}
+
+/* Mobile layout */
+
+@media screen and (max-width: 800px) {
+
+    body:has(> aside) > aside {
+        position: static;
+        width: 100%;
+        height: auto;
+    }
+
+    body:has(> aside) > main {
+        margin-left: 0;
+        width: 100%;
+        padding: 16px;
+    }
+
 }
