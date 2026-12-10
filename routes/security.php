@@ -332,6 +332,25 @@ function getmsSessionActor(Request $request)
             ]);
 
 
+
+        /*
+        |--------------------------------------------------------------------------
+        | Retrieve Office Information for Header
+        |--------------------------------------------------------------------------
+        */
+
+        $user->office_name = null;
+
+        if ($user->role === 'office_coordinator') {
+
+            $user->office_name = DB::table('offices')
+                ->where('id', $user->office_id)
+                ->where('active', true)
+                ->value('name');
+
+        }
+
+
         /*
         |--------------------------------------------------------------
         | Remove Sensitive Account Fields

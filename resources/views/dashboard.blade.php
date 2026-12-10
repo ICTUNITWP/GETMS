@@ -96,7 +96,9 @@
 <link rel="stylesheet" href="{{ asset('css/getms-modern.css') }}">
 </head>
 
-<body>
+<body class="getms-shell">
+
+@include('partials.header', ['headerUser' => $user])
 
 @include('partials.sidebar', ['sidebarUser' => $user])
 
@@ -115,11 +117,6 @@
 
         <p class="muted">
             Government Employee Training Management System
-        </p>
-
-        <p class="muted">
-            Local development only.
-            Mandatory MFA is not implemented.
         </p>
 
     </div>

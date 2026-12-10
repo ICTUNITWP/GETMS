@@ -185,19 +185,14 @@
 <link rel="stylesheet" href="{{ asset('css/getms-modern.css') }}">
 </head>
 
-<body>
+<body class="getms-shell">
+
+@include('partials.header', ['headerUser' => $user])
 
 @include('partials.sidebar', ['sidebarUser' => $user])
 
 <main>
 
-    <p class="muted">
-        PTR Officer | {{ $user->name }}
-    </p>
-
-    <p class="muted">
-        Local development only — MFA not implemented.
-    </p>
 
     @if(session('message'))
 

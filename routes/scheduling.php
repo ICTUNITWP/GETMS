@@ -157,10 +157,14 @@ Route::post('/course-offerings', function (Request $request) {
 
     }, 3);
 
-    return back()->with(
-        'message',
-        'Annual course offering created successfully.'
-    );
+    return redirect()
+        ->route('offerings.index', [
+            'year' => $data['training_year_id']
+        ])
+        ->with(
+            'message',
+            'Annual course offering created successfully.'
+        );
 
 })->name('offerings.store');
 

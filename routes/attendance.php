@@ -1601,7 +1601,12 @@ Route::post(
         );
 
         return redirect()
-            ->route('attendance.show', $id)
+            ->to(
+                route('attendance.show', [
+                    'id' => $id,
+                    'section' => 'completion'
+                ]) . '#course-completion'
+            )
             ->with(
                 'message',
                 'Course completed successfully. ' .

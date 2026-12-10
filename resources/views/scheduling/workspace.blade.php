@@ -42,8 +42,32 @@
 
             <label>Status</label>
 
+            @php
+
+                $today = now('Asia/Colombo')->toDateString();
+
+                $displayStatus = $schedule->status;
+
+                if ($schedule->status === 'scheduled') {
+
+                    if ($today > $schedule->end_date) {
+
+                        $displayStatus = 'Training Ended';
+
+                    } elseif ($today >= $schedule->start_date) {
+
+                        $displayStatus = 'Ongoing';
+
+                    }
+
+                }
+
+            @endphp
+
             <strong>
-                {{ ucfirst($schedule->status) }}
+
+                {{ ucwords(str_replace('_', ' ', $displayStatus)) }}
+
             </strong>
 
         </div>

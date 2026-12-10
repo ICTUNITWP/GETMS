@@ -29,9 +29,11 @@
     ];
 @endphp
 
-<aside class="getms-sidebar">
+<aside class="getms-sidebar"
+       id="getms-navigation"
+       aria-label="Main navigation">
 
-    <h2>GETMS | MDTU</h2>
+    <h2>Workspace</h2>
 
     @if($sidebarUser->role === 'office_coordinator')
 
@@ -136,15 +138,5 @@
         @endif
 
     @endif
-
-    <form method="POST" action="{{ route('logout') }}">
-
-        @csrf
-
-        <button type="submit">
-            Sign out
-        </button>
-
-    </form>
 
 </aside>

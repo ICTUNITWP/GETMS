@@ -8,13 +8,14 @@
         <meta name="viewport"
             content="width=device-width, initial-scale=1.0">
         </head>
-        <body>
-            
+        <body class="getms-shell">
+
+            @include('partials.header', ['headerUser' => $u])
+
             @include('partials.sidebar', ['sidebarUser' => $u])
 
             <main>
                 <h1>{{ $title }}</h1>
-                <p>Local development only — MFA not implemented.</p>
                 @foreach($errors->all() as $error)
                 <p>{{ $error }}</p>
                 @endforeach

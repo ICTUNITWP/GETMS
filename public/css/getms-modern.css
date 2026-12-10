@@ -668,3 +668,367 @@ main > section select {
     color: #087E8B;
     text-decoration: none;
 }
+
+/* ==================================================
+   GETMS Full Width Application Header
+   ================================================== */
+
+.getms-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    width: 100%;
+    padding: 16px 24px;
+    background: #0F4C5C;
+    color: #FFFFFF;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    z-index: 100;
+}
+
+/* Organization Branding */
+
+.getms-brand {
+    display: flex;
+    align-items: center;
+    flex: 1 1 380px;
+    gap: 14px;
+    min-width: 0;
+}
+
+.getms-logo,
+.getms-logo-placeholder {
+    width: 60px;
+    height: 60px;
+    flex-shrink: 0;
+    padding: 6px;
+    border-radius: 10px;
+    background: #FFFFFF;
+}
+
+.getms-logo {
+    object-fit: contain;
+}
+
+.getms-logo-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0F4C5C;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.getms-brand-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.getms-unit-name {
+    color: #FFFFFF;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.getms-unit-subtitle {
+    color: #E7F5F4;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.getms-system-name {
+    color: #BCD9DF;
+    font-size: 12px;
+    line-height: 1.4;
+    margin-top: 3px;
+}
+
+/* Logged-in User Information */
+
+.getms-header-account {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.getms-user-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    background: #087E8B;
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    border-radius: 50%;
+    color: #FFFFFF;
+}
+
+.getms-user-information {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 280px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.getms-user-name {
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.getms-user-role {
+    color: #C8E3E7;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.getms-user-office {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #E7F5F4;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.getms-user-office svg {
+    flex-shrink: 0;
+}
+
+/* Logout Button */
+
+.getms-logout-form {
+    margin: 0 0 0 10px;
+    padding: 0;
+    flex-shrink: 0;
+}
+
+.getms-logout-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.40);
+    border-radius: 8px;
+    color: #FFFFFF;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+
+.getms-logout-button:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: #FFFFFF;
+}
+
+.getms-logout-button:focus-visible,
+.getms-menu-toggle:focus-visible {
+    outline: 2px solid #16A6A0;
+    outline-offset: 3px;
+}
+
+/* Workspace Sidebar Title */
+
+.getms-shell .getms-sidebar h2 {
+    font-size: 12px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #BCD9DF;
+    font-weight: 600;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+}
+
+/* Mobile Navigation Button */
+
+.getms-menu-toggle,
+.getms-menu-toggle[hidden] {
+    display: none;
+}
+
+/* ==================================================
+   Desktop Layout
+   ================================================== */
+
+@media screen and (min-width: 801px) {
+
+    body.getms-shell {
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        height: 100vh;
+        height: 100dvh;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    body.getms-shell > .getms-header {
+        grid-column: 1 / -1;
+        grid-row: 1;
+    }
+
+    body.getms-shell > .getms-sidebar {
+        grid-column: 1;
+        grid-row: 2;
+        position: static;
+        width: 250px;
+        height: auto;
+        min-height: 0;
+        padding: 24px 16px;
+        margin: 0;
+        overflow-y: auto;
+        background: #0F4C5C;
+        border-right: 1px solid rgba(255, 255, 255, 0.10);
+    }
+
+    body.getms-shell > main {
+        grid-column: 2;
+        grid-row: 2;
+        width: auto;
+        min-width: 0;
+        min-height: 0;
+        margin: 0;
+        padding: 32px;
+        overflow: auto;
+        background: #F6F9FB;
+    }
+
+}
+
+/* ==================================================
+   Responsive Mobile Layout
+   ================================================== */
+
+@media screen and (max-width: 800px) {
+
+    body.getms-shell {
+        display: block;
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+        margin: 0;
+        padding: 0;
+    }
+
+    .getms-header {
+        align-items: flex-start;
+        gap: 14px;
+        padding: 16px;
+    }
+
+    .getms-brand {
+        flex-basis: 100%;
+        width: 100%;
+    }
+
+    .getms-logo,
+    .getms-logo-placeholder {
+        width: 48px;
+        height: 48px;
+    }
+
+    .getms-unit-name {
+        font-size: 16px;
+    }
+
+    .getms-unit-subtitle {
+        font-size: 13px;
+    }
+
+    .getms-system-name {
+        font-size: 11px;
+    }
+
+    .getms-header-account {
+        width: 100%;
+        padding-top: 12px;
+        border-top: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .getms-user-information {
+        flex: 1;
+        max-width: none;
+    }
+
+    .getms-logout-form {
+        margin-left: auto;
+    }
+
+    .getms-logout-button {
+        padding: 9px 12px;
+    }
+
+    .getms-menu-toggle:not([hidden]) {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 14px;
+        background: #087E8B;
+        color: #FFFFFF;
+        border: 1px solid rgba(255, 255, 255, 0.20);
+        border-radius: 7px;
+        cursor: pointer;
+    }
+
+    body.getms-shell > .getms-sidebar {
+        display: block;
+        position: static;
+        width: 100%;
+        height: auto;
+        padding: 16px;
+        overflow: visible;
+    }
+
+    body.getms-shell.getms-nav-collapsed > .getms-sidebar {
+        display: none;
+    }
+
+    body.getms-shell > main {
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        margin: 0;
+        padding: 16px;
+        overflow-x: auto;
+    }
+
+}
+
+/* ==================================================
+   Print Layout
+   ================================================== */
+
+@media print {
+
+    .getms-header,
+    .getms-sidebar,
+    .getms-menu-toggle {
+        display: none !important;
+    }
+
+    body.getms-shell {
+        display: block;
+        height: auto;
+        overflow: visible;
+    }
+
+    body.getms-shell > main {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        overflow: visible;
+    }
+
+}
