@@ -37,6 +37,10 @@ Route::get('/course-offerings', function (Request $request) {
 
     $user = getmsSchedulingActor($request);
 
+    $filters = $request->validate([
+        'year' => 'nullable|integer|exists:training_years,id',
+    ]);
+
     $courses = DB::table('courses')
         ->where('active', true)
         ->orderBy('name')
@@ -47,25 +51,51 @@ Route::get('/course-offerings', function (Request $request) {
         ->orderBy('year')
         ->get();
 
+    $filterYears = DB::table('training_years')
+        ->orderByDesc('year')
+        ->get();
+
     $offerings = DB::table('course_offerings as co')
         ->join('courses as c', 'c.id', '=', 'co.course_id')
-        ->join('training_years as ty', 'ty.id', '=', 'co.training_year_id')
+        ->join(
+            'training_years as ty',
+            'ty.id',
+            '=',
+            'co.training_year_id'
+        )
         ->select(
             'co.id',
             'c.code',
             'c.name',
+            'c.active as course_active',
             'ty.year'
         )
+        ->selectSub(function ($query) {
+
+            $query->from('course_schedules as cs')
+                ->selectRaw('COUNT(*)')
+                ->whereColumn(
+                    'cs.course_offering_id',
+                    'co.id'
+                );
+
+        }, 'schedule_count')
+        ->when($filters['year'] ?? null, function ($query, $year) {
+
+            $query->where('co.training_year_id', $year);
+
+        })
         ->orderByDesc('ty.year')
         ->orderBy('c.name')
         ->get();
 
-    return view('scheduling.offerings', compact(
+    return response()->view('scheduling.offerings', compact(
         'user',
         'courses',
         'years',
+        'filterYears',
         'offerings'
-    ));
+    ))->header('Cache-Control', 'no-store');
 
 })->name('offerings.index');
 
@@ -145,6 +175,34 @@ Route::get('/course-schedules', function (Request $request) {
 
     $user = getmsSchedulingActor($request);
 
+    $filters = $request->validate([
+        'offering' => 'nullable|integer|exists:course_offerings,id',
+    ]);
+
+    $selectedOffering = null;
+
+    if (!empty($filters['offering'])) {
+
+        $selectedOffering = DB::table('course_offerings as co')
+            ->join('courses as c', 'c.id', '=', 'co.course_id')
+            ->join(
+                'training_years as ty',
+                'ty.id',
+                '=',
+                'co.training_year_id'
+            )
+            ->where('co.id', $filters['offering'])
+            ->select(
+                'co.id',
+                'c.name',
+                'c.code',
+                'c.active as course_active',
+                'ty.year'
+            )
+            ->first();
+
+        abort_unless($selectedOffering, 404);
+    }
 
     $schedules = getmsCostScheduleQuery()
 
@@ -176,15 +234,22 @@ Route::get('/course-schedules', function (Request $request) {
 
         ')
 
+        ->when($selectedOffering, function ($query, $offering) {
+
+            $query->where('cs.course_offering_id', $offering->id);
+
+        })
+
         ->orderByDesc('cs.start_date')
 
         ->get();
 
 
-    return view('scheduling.index', compact(
-        'user',
-        'schedules'
-    ));
+        return response()->view('scheduling.index', compact(
+            'user',
+            'schedules',
+            'selectedOffering'
+        ))->header('Cache-Control', 'no-store');
 
 })->name('schedules.index');
 
@@ -234,6 +299,10 @@ function getmsScheduleFormData()
 Route::get('/course-schedules/create', function (Request $request) {
 
     $user = getmsSchedulingActor($request);
+
+    $request->validate([
+        'offering' => 'nullable|integer|exists:course_offerings,id',
+    ]);
 
     $schedule = null;
     $selectedResources = [];
@@ -479,7 +548,9 @@ Route::post('/course-schedules', function (Request $request) {
     }, 3);
 
     return redirect()
-        ->route('schedules.index')
+        ->route('schedules.index', [
+            'offering' => $request->input('course_offering_id')
+        ])
         ->with('message', 'Course schedule created successfully.');
 
 })->name('schedules.store');
@@ -691,7 +762,9 @@ Route::put('/course-schedules/{id}', function (Request $request, $id) {
     }, 3);
 
     return redirect()
-        ->route('schedules.index')
+        ->route('schedules.index', [
+            'offering' => $request->input('course_offering_id')
+        ])
         ->with('message', 'Course schedule updated successfully.');
 
 })->name('schedules.update');

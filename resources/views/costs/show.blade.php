@@ -101,10 +101,10 @@
 </style>
 
 
-<a href="{{ route('costs.index') }}"
+<a href="{{ route('schedules.workspace', $schedule->id) }}"
    class="btn btn-secondary">
 
-    Back to Cost Management
+    Back to Schedule Overview
 
 </a>
 

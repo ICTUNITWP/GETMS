@@ -4,7 +4,30 @@
 
 @section('content')
 
-<h1>Course Schedules</h1>
+<div class="workspace-breadcrumb">
+
+    <a href="{{ route('offerings.index') }}">
+        Training Management
+    </a>
+
+    / Course Schedules
+
+</div>
+
+<h1>
+
+    @if($selectedOffering)
+
+        {{ $selectedOffering->name }} —
+        {{ $selectedOffering->year }}
+
+    @else
+
+        All Course Schedules
+
+    @endif
+
+</h1>
 
 <p class="muted">
     Manage scheduled training programmes.
@@ -12,12 +35,26 @@
 
 <p>
 
-    <a href="{{ route('schedules.create') }}"
-       class="btn">
+    @if(
+        !$selectedOffering ||
+        (
+            $selectedOffering->course_active &&
+            $selectedOffering->year >= now('Asia/Colombo')->year
+        )
+    )
 
-        + Create Course Schedule
+        <a href="{{ route(
+            'schedules.create',
+            $selectedOffering
+                ? ['offering' => $selectedOffering->id]
+                : []
+        ) }}" class="btn">
 
-    </a>
+            + Create Course Schedule
+
+        </a>
+
+    @endif
 
     <a href="{{ route('offerings.index') }}"
        class="btn btn-secondary">
@@ -198,16 +235,13 @@
 
                         <td>
 
-                        <a href="{{ route(
-                            'costs.show',
-                            $schedule->id
-                        ) }}"
-                        class="btn btn-secondary"
-                        style="margin-bottom:8px;">
+                            <a href="{{ route('schedules.workspace', $schedule->id) }}"
+                            class="btn"
+                            style="margin-bottom:8px;">
 
-                            View Costs
+                                Open Schedule
 
-                        </a>
+                            </a>
 
                             @if(
                                 $schedule->status === 'scheduled' &&

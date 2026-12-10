@@ -91,86 +91,14 @@
         }
 
     </style>
+
+    
 <link rel="stylesheet" href="{{ asset('css/getms-modern.css') }}">
 </head>
 
 <body>
 
-<aside>
-
-    <h2>GETMS | MDTU</h2>
-
-    <a href="/" class="active">
-        Dashboard
-    </a>
-
-    @if(app()->environment('local'))
-
-        @foreach(getmsModules($user) as $key => $module)
-
-            <a href="/manage/{{ $key }}">
-                {{ $module[1] }}
-            </a>
-
-        @endforeach
-
-        @if($user->role === 'ptr_officer')
-
-            <a href="{{ route('offerings.index') }}">
-                Annual Course Offerings
-            </a>
-
-            <a href="{{ route('schedules.index') }}">
-                Course Schedules
-            </a>
-
-            <a href="{{ route('applications.index') }}">
-                Candidate Applications
-            </a>
-
-            <a href="{{ route('enrollment.index') }}">
-                Course Enrollment
-            </a>
-
-            <a href="{{ route('attendance.index') }}">
-                Attendance Management
-            </a>
-
-            <a href="{{ route('costs.index') }}">
-                Cost Management
-            </a>
-
-            <a href="{{ route('reports.index') }}">
-                Reports
-            </a>
-
-        @endif
-
-        @if($user->role === 'office_coordinator')
-
-            <a href="{{ route('candidates.register') }}">
-                Candidate Registration
-            </a>
-
-            <a href="{{ route('candidates.list') }}">
-                Candidate List
-            </a>
-
-        @endif
-
-    @endif
-
-    <form method="POST" action="/logout">
-
-        @csrf
-
-        <button type="submit">
-            Sign out
-        </button>
-
-    </form>
-
-</aside>
+@include('partials.sidebar', ['sidebarUser' => $user])
 
 <main>
 

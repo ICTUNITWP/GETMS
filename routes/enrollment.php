@@ -176,6 +176,26 @@ Route::get('/course-enrollment/{id}', function (
         ->orderBy('c.name')
         ->get();
 
+        $context = $request->validate([
+            'schedule_id' => 'nullable|integer|exists:course_schedules,id',
+        ]);
+
+        $workspaceSchedule = null;
+
+        if (!empty($context['schedule_id'])) {
+
+            $workspaceSchedule = DB::table('course_schedules')
+                ->where('id', $context['schedule_id'])
+                ->whereIn(
+                    'course_offering_id',
+                    $courses->pluck('course_offering_id')
+                )
+                ->first();
+
+            abort_unless($workspaceSchedule, 404);
+
+        }
+
     $today = now('Asia/Colombo')->toDateString();
 
     $canEnroll =
@@ -227,14 +247,15 @@ Route::get('/course-enrollment/{id}', function (
         ->get()
         ->groupBy('candidate_course_request_id');
 
-    return response()->view('enrollment.show', compact(
-        'user',
-        'candidate',
-        'courses',
-        'availableSchedules',
-        'existingEnrollments',
-        'canEnroll'
-    ))->header('Cache-Control', 'no-store');
+        return response()->view('enrollment.show', compact(
+            'user',
+            'candidate',
+            'courses',
+            'availableSchedules',
+            'existingEnrollments',
+            'canEnroll',
+            'workspaceSchedule'
+        ))->header('Cache-Control', 'no-store');
 
 })->whereNumber('id')->name('enrollment.show');
 
@@ -260,6 +281,8 @@ Route::post('/course-enrollment/{id}/enroll', function (
             'required|integer|exists:course_schedules,id',
 
         'remarks' => 'nullable|string|max:1000',
+
+        'return_to_workspace' => 'sometimes|boolean',
     ]);
 
     DB::transaction(function () use ($data, $id, $user) {
@@ -577,9 +600,25 @@ Route::post('/course-enrollment/{id}/enroll', function (
 
     }, 3);
 
+    if (!empty($data['return_to_workspace'])) {
+
+        return redirect()
+            ->route('schedules.workspace', [
+                'id' => $data['course_schedule_id'],
+                'tab' => 'enrollment'
+            ])
+            ->with(
+                'message',
+                'Candidate enrolled successfully.'
+            );
+    }
+
     return redirect()
         ->route('enrollment.show', $id)
-        ->with('message', 'Candidate enrolled successfully.');
+        ->with(
+            'message',
+            'Candidate enrolled successfully.'
+        );
 
 })->whereNumber('id')->name('enrollment.store');
 

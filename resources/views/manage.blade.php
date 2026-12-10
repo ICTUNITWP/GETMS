@@ -9,62 +9,9 @@
             content="width=device-width, initial-scale=1.0">
         </head>
         <body>
-            <aside>
-                <h2>GETMS | MDTU</h2>
-                <a href="/">Dashboard</a>
-                    @foreach($modules as $k => $m)
+            
+            @include('partials.sidebar', ['sidebarUser' => $u])
 
-                        <a href="{{ url('/manage/' . $k) }}"
-
-                        class="{{ $key === $k ? 'active' : '' }}"
-
-                        @if($key === $k)
-                            aria-current="page"
-                        @endif>
-
-                            {{ $m[1] }}
-
-                        </a>
-
-                    @endforeach
-
-                    @if($u->role === 'ptr_officer')
-
-                        <a href="{{ route('offerings.index') }}">
-                            Annual Course Offerings
-                        </a>
-
-                        <a href="{{ route('schedules.index') }}">
-                            Course Schedules
-                        </a>
-
-                        <a href="{{ route('applications.index') }}">
-                            Candidate Applications
-                        </a>
-
-                        <a href="{{ route('enrollment.index') }}">
-                            Course Enrollment
-                        </a>
-
-                        <a href="{{ route('attendance.index') }}">
-                            Attendance Management
-                        </a>
-
-                        <a href="{{ route('costs.index') }}">
-                            Cost Management
-                        </a>
-
-                        <a href="{{ route('reports.index') }}">
-                            Reports
-                        </a>
-
-                    @endif
-
-                    <form method="POST" action="/logout">
-
-                    @csrf<button>Sign out</button>
-                </form>
-            </aside>
             <main>
                 <h1>{{ $title }}</h1>
                 <p>Local development only — MFA not implemented.</p>

@@ -62,10 +62,10 @@
 
 </style>
 
-<a href="{{ route('attendance.index') }}"
+<a href="{{ route('schedules.workspace', $schedule->id) }}"
    class="btn btn-secondary">
 
-    Back to Attendance Management
+    Back to Schedule Overview
 
 </a>
 
@@ -524,7 +524,7 @@
 
 {{-- Course Completion Management --}}
 
-<div class="card">
+<div class="card" id="course-completion">
 
     <h2>Course Completion</h2>
 

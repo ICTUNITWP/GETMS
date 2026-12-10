@@ -527,63 +527,7 @@
 
 <body>
 
-<aside>
-
-    <h2>GETMS | MDTU</h2>
-
-    <a href="{{ route('oc.dashboard') }}"
-    class="{{ request()->routeIs('oc.dashboard')
-        ? 'active'
-        : '' }}">
-
-        Dashboard
-
-    </a>
-
-    <a href="{{ route('candidates.register') }}"
-       class="{{ request()->routeIs('candidates.register') ? 'active' : '' }}">
-
-        Candidate Registration
-
-    </a>
-
-    <a href="{{ route('candidates.list') }}"
-    class="{{ request()->routeIs(
-        'candidates.list',
-        'candidates.show'
-    ) ? 'active' : '' }}">
-
-        Candidate List
-
-    </a>
-
-    <a href="{{ route('oc.reports.index') }}"
-    class="{{ request()->routeIs('oc.reports.*')
-            ? 'active'
-            : '' }}">
-
-        Reports
-
-    </a>
-
-    <a href="{{ route('oc.profile') }}"
-    class="{{ request()->routeIs('oc.profile')
-            ? 'active'
-            : '' }}">
-
-        My Profile
-
-    </a>
-
-    <form method="POST" action="/logout">
-
-        @csrf
-
-        <button type="submit">Sign out</button>
-
-    </form>
-
-</aside>
+@include('partials.sidebar', ['sidebarUser' => $user])
 
 <main>
 

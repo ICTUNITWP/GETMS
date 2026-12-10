@@ -106,3 +106,5 @@ require __DIR__.'/reports.php';
 require __DIR__.'/office-coordinator.php';
 
 require __DIR__.'/oc-reports.php';
+
+require __DIR__.'/training.php';

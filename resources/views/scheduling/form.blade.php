@@ -44,7 +44,7 @@
                             @selected(
                                 old(
                                     'course_offering_id',
-                                    $schedule->course_offering_id ?? ''
+                                    $schedule->course_offering_id ?? request()->query('offering', '')
                                 ) == $offering->id
                             )>
 
@@ -286,12 +286,17 @@
 
         </button>
 
-        <a href="{{ route('schedules.index') }}"
-           class="btn btn-secondary">
+            <a href="{{ route(
+                'schedules.index',
+                array_filter([
+                    'offering' => $schedule->course_offering_id
+                        ?? request()->query('offering')
+                ])
+            ) }}" class="btn btn-secondary">
 
-            Back
+                Back
 
-        </a>
+            </a>
 
     </div>
 

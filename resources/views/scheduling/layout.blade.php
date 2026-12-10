@@ -187,78 +187,7 @@
 
 <body>
 
-<aside>
-
-    <h2>GETMS | MDTU</h2>
-
-    <a href="/">Dashboard</a>
-
-    @foreach(getmsModules($user) as $key => $module)
-
-        <a href="/manage/{{ $key }}">
-            {{ $module[1] }}
-        </a>
-
-    @endforeach
-
-    <a href="{{ route('offerings.index') }}"
-       class="{{ request()->routeIs('offerings.*') ? 'active' : '' }}">
-
-        Annual Course Offerings
-
-    </a>
-
-    <a href="{{ route('schedules.index') }}"
-       class="{{ request()->routeIs('schedules.*') ? 'active' : '' }}">
-
-        Course Schedules
-
-    </a>
-
-    <a href="{{ route('applications.index') }}"
-    class="{{ request()->routeIs('applications.*') ? 'active' : '' }}">
-
-        Candidate Applications
-
-    </a>
-
-    <a href="{{ route('enrollment.index') }}"
-    class="{{ request()->routeIs('enrollment.*') ? 'active' : '' }}">
-
-        Course Enrollment
-
-    </a>
-
-    <a href="{{ route('attendance.index') }}"
-    class="{{ request()->routeIs('attendance.*') ? 'active' : '' }}">
-
-        Attendance Management
-
-    </a>
-
-    <a href="{{ route('costs.index') }}"
-    class="{{ request()->routeIs('costs.*') ? 'active' : '' }}">
-
-        Cost Management
-
-    </a>
-
-    <a href="{{ route('reports.index') }}"
-    class="{{ request()->routeIs('reports.*') ? 'active' : '' }}">
-
-        Reports
-
-    </a>
-
-    <form method="POST" action="/logout">
-
-        @csrf
-
-        <button type="submit">Sign out</button>
-
-    </form>
-
-</aside>
+@include('partials.sidebar', ['sidebarUser' => $user])
 
 <main>
 
@@ -289,6 +218,33 @@
             @endforeach
 
         </div>
+
+    @endif
+
+    @if(
+        isset($schedule) &&
+        request()->routeIs(
+            'schedules.workspace',
+            'attendance.show',
+            'attendance.mark',
+            'costs.show',
+            'costs.edit',
+            'costs.history'
+        )
+    )
+
+        @include('partials.workspace-tabs', [
+            'workspace' => $schedule
+        ])
+
+    @elseif(
+        request()->routeIs('enrollment.show') &&
+        !empty($workspaceSchedule)
+    )
+
+        @include('partials.workspace-tabs', [
+            'workspace' => $workspaceSchedule
+        ])
 
     @endif
 

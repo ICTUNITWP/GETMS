@@ -92,12 +92,28 @@
 
 </style>
 
-<a class="btn btn-secondary"
-   href="{{ route('enrollment.index') }}">
+@if(!empty($workspaceSchedule))
 
-    Back to Enrollment List
+    <a class="btn btn-secondary"
+       href="{{ route('schedules.workspace', [
+           'id' => $workspaceSchedule->id,
+           'tab' => 'enrollment'
+       ]) }}">
 
-</a>
+        Back to Schedule Enrollment
+
+    </a>
+
+@else
+
+    <a class="btn btn-secondary"
+       href="{{ route('enrollment.index') }}">
+
+        Back to Enrollment List
+
+    </a>
+
+@endif
 
 <h1>Manage Candidate Enrollment</h1>
 
@@ -491,6 +507,18 @@
 
                         @csrf
 
+                        @if(
+                            !empty($workspaceSchedule) &&
+                            (int) $workspaceSchedule->course_offering_id
+                                === (int) $course->course_offering_id
+                        )
+
+                            <input type="hidden"
+                                name="return_to_workspace"
+                                value="1">
+
+                        @endif
+
                         <input type="hidden"
                                name="candidate_course_request_id"
                                value="{{ $course->id }}">
@@ -508,7 +536,13 @@
 
                                 @foreach($schedules as $schedule)
 
-                                    <option value="{{ $schedule->id }}">
+                                    <option value="{{ $schedule->id }}"
+                                        @selected(
+                                            old(
+                                                'course_schedule_id',
+                                                $workspaceSchedule->id ?? ''
+                                            ) == $schedule->id
+                                        )>
 
                                         {{ $schedule->schedule_code }}
                                         |

@@ -65,6 +65,24 @@
 
 <h1>Candidate Applications</h1>
 
+<nav class="workspace-tabs"
+     aria-label="Candidate navigation">
+
+    <a href="{{ route('applications.index') }}"
+       class="active">
+
+        All Applications
+
+    </a>
+
+    <a href="{{ route('enrollment.index') }}">
+
+        Candidate Enrollment / Pool
+
+    </a>
+
+</nav>
+
 <p class="muted">
     View approved candidate applications submitted
     by Office Coordinators.
