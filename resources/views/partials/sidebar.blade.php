@@ -1,4 +1,5 @@
 @php
+
     $sidebarModules = getmsModules($sidebarUser);
 
     $setupActive = request()->is('manage/*');
@@ -27,116 +28,354 @@
         'resources' => 'Resource Persons',
         'years' => 'Training Years',
     ];
+
+    $setupIcons = [
+        'coordinators' => 'coordinator',
+        'offices' => 'office',
+        'courses' => 'course',
+        'resources' => 'resource',
+        'years' => 'year',
+    ];
+
+    $roleLabel = match($sidebarUser->role) {
+        'system_admin' => 'System Administrator',
+        'ptr_officer' => 'PTR Officer',
+        'office_coordinator' => 'Office Coordinator',
+        default => 'User',
+    };
+
 @endphp
 
-<aside class="getms-sidebar"
-       id="getms-navigation"
-       aria-label="Main navigation">
+<aside
+    class="getms-sidebar"
+    id="getms-navigation"
+    aria-label="Main navigation"
+>
 
-    <h2>Workspace</h2>
+    <!-- Sidebar Heading -->
 
-    @if($sidebarUser->role === 'office_coordinator')
+    <div class="getms-sidebar-heading">
 
-        <a href="{{ route('oc.dashboard') }}"
-           @class(['active' => request()->routeIs('oc.dashboard')])>
-            Dashboard
-        </a>
+        <h2 class="getms-sidebar-label">
+            Workspace
+        </h2>
 
-        <a href="{{ route('candidates.register') }}"
-           @class(['active' => request()->routeIs('candidates.register')])>
-            Candidate Registration
-        </a>
+        <button
+            type="button"
+            id="getms-sidebar-toggle"
+            class="getms-sidebar-toggle"
+            aria-label="Minimize sidebar"
+            aria-expanded="true"
+            aria-controls="getms-sidebar-links"
+            title="Minimize sidebar"
+        >
+            @include('partials.sidebar-icon', [
+                'icon' => 'toggle'
+            ])
+        </button>
 
-        <a href="{{ route('candidates.list') }}"
-           @class(['active' => request()->routeIs('candidates.list', 'candidates.show')])>
-            Candidate List
-        </a>
+    </div>
 
-        <a href="{{ route('oc.reports.index') }}"
-           @class(['active' => request()->routeIs('oc.reports.*')])>
-            Reports
-        </a>
+    <!-- Navigation -->
 
-        <a href="{{ route('oc.profile') }}"
-           @class(['active' => request()->routeIs('oc.profile')])>
-            My Profile
-        </a>
+    <nav
+        class="getms-sidebar-links"
+        id="getms-sidebar-links"
+        aria-label="Workspace navigation"
+    >
 
-    @else
+        @if($sidebarUser->role === 'office_coordinator')
 
-        <a href="{{ url('/') }}"
-           @class(['active' => request()->is('/')])>
-            Dashboard
-        </a>
+            <a href="{{ route('oc.dashboard') }}"
+               title="Dashboard"
+               @class(['active' => request()->routeIs('oc.dashboard')])>
 
-        @if(app()->environment('local'))
+                @include('partials.sidebar-icon', [
+                    'icon' => 'dashboard'
+                ])
 
-            @if($sidebarUser->role === 'ptr_officer')
+                <span class="getms-sidebar-label">
+                    Dashboard
+                </span>
 
-                <details class="sidebar-group"
-                    @if($setupActive) open @endif>
+            </a>
 
-                    <summary @class(['active' => $setupActive])>
-                        Setup
-                    </summary>
+            <a href="{{ route('candidates.register') }}"
+               title="Candidate Registration"
+               @class(['active' => request()->routeIs('candidates.register')])>
 
-                    <div class="sidebar-submenu">
+                @include('partials.sidebar-icon', [
+                    'icon' => 'registration'
+                ])
 
-                        @foreach($sidebarModules as $moduleKey => $module)
+                <span class="getms-sidebar-label">
+                    Candidate Registration
+                </span>
 
-                            <a href="{{ url('/manage/' . $moduleKey) }}"
-                               @class([
-                                   'active' => request()->is(
-                                       'manage/' . $moduleKey
-                                   )
-                               ])>
+            </a>
 
-                                {{ $setupLabels[$moduleKey] ?? $module[1] }}
+            <a href="{{ route('candidates.list') }}"
+               title="Candidate List"
+               @class(['active' => request()->routeIs(
+                    'candidates.list',
+                    'candidates.show'
+               )])>
 
-                            </a>
+                @include('partials.sidebar-icon', [
+                    'icon' => 'candidates'
+                ])
 
-                        @endforeach
+                <span class="getms-sidebar-label">
+                    Candidate List
+                </span>
 
-                    </div>
+            </a>
 
-                </details>
+            <a href="{{ route('oc.reports.index') }}"
+               title="Reports"
+               @class(['active' => request()->routeIs('oc.reports.*')])>
 
-                <a href="{{ route('offerings.index') }}"
-                   @class(['active' => $trainingActive])>
-                    Training Management
-                </a>
+                @include('partials.sidebar-icon', [
+                    'icon' => 'reports'
+                ])
 
-                <a href="{{ route('applications.index') }}"
-                   @class(['active' => $applicationsActive])>
-                    Candidate Applications
-                </a>
-
-                <a href="{{ route('reports.index') }}"
-                   @class(['active' => request()->routeIs('reports.*')])>
+                <span class="getms-sidebar-label">
                     Reports
-                </a>
+                </span>
 
-            @elseif($sidebarUser->role === 'system_admin')
+            </a>
 
-                @foreach($sidebarModules as $moduleKey => $module)
+            <a href="{{ route('oc.profile') }}"
+               title="My Profile"
+               @class(['active' => request()->routeIs('oc.profile')])>
 
-                    <a href="{{ url('/manage/' . $moduleKey) }}"
-                       @class([
-                           'active' => request()->is(
-                               'manage/' . $moduleKey
-                           )
-                       ])>
+                @include('partials.sidebar-icon', [
+                    'icon' => 'profile'
+                ])
 
-                        {{ $module[1] }}
+                <span class="getms-sidebar-label">
+                    My Profile
+                </span>
+
+            </a>
+
+        @else
+
+            <a href="{{ url('/') }}"
+               title="Dashboard"
+               @class(['active' => request()->is('/')])>
+
+                @include('partials.sidebar-icon', [
+                    'icon' => 'dashboard'
+                ])
+
+                <span class="getms-sidebar-label">
+                    Dashboard
+                </span>
+
+            </a>
+
+            @if(app()->environment('local'))
+
+                @if($sidebarUser->role === 'ptr_officer')
+
+                    <details
+                        class="sidebar-group"
+                        @if($setupActive) open @endif
+                    >
+
+                        <summary
+                            title="Setup"
+                            @class(['active' => $setupActive])
+                        >
+
+                            @include('partials.sidebar-icon', [
+                                'icon' => 'setup'
+                            ])
+
+                            <span class="getms-sidebar-label">
+                                Setup
+                            </span>
+
+                        </summary>
+
+                        <div class="sidebar-submenu">
+
+                            @foreach($sidebarModules as $moduleKey => $module)
+
+                                <a
+                                    href="{{ url('/manage/' . $moduleKey) }}"
+                                    title="{{ $setupLabels[$moduleKey] ?? $module[1] }}"
+                                    @class([
+                                        'active' => request()->is(
+                                            'manage/' . $moduleKey
+                                        )
+                                    ])
+                                >
+
+                                    @include('partials.sidebar-icon', [
+                                        'icon' => $setupIcons[$moduleKey] ?? 'setup'
+                                    ])
+
+                                    <span class="getms-sidebar-label">
+                                        {{ $setupLabels[$moduleKey] ?? $module[1] }}
+                                    </span>
+
+                                </a>
+
+                            @endforeach
+
+                        </div>
+
+                    </details>
+
+                    <a href="{{ route('offerings.index') }}"
+                       title="Training Management"
+                       @class(['active' => $trainingActive])>
+
+                        @include('partials.sidebar-icon', [
+                            'icon' => 'training'
+                        ])
+
+                        <span class="getms-sidebar-label">
+                            Training Management
+                        </span>
 
                     </a>
 
-                @endforeach
+                    <a href="{{ route('applications.index') }}"
+                       title="Candidate Applications"
+                       @class(['active' => $applicationsActive])>
+
+                        @include('partials.sidebar-icon', [
+                            'icon' => 'candidates'
+                        ])
+
+                        <span class="getms-sidebar-label">
+                            Candidate Applications
+                        </span>
+
+                    </a>
+
+                    <a href="{{ route('reports.index') }}"
+                       title="Reports"
+                       @class(['active' => request()->routeIs('reports.*')])>
+
+                        @include('partials.sidebar-icon', [
+                            'icon' => 'reports'
+                        ])
+
+                        <span class="getms-sidebar-label">
+                            Reports
+                        </span>
+
+                    </a>
+
+                @elseif($sidebarUser->role === 'system_admin')
+
+                    @foreach($sidebarModules as $moduleKey => $module)
+
+                        <a
+                            href="{{ url('/manage/' . $moduleKey) }}"
+                            title="{{ $module[1] }}"
+                            @class([
+                                'active' => request()->is(
+                                    'manage/' . $moduleKey
+                                )
+                            ])
+                        >
+
+                            @include('partials.sidebar-icon', [
+                                'icon' => 'admin'
+                            ])
+
+                            <span class="getms-sidebar-label">
+                                {{ $module[1] }}
+                            </span>
+
+                        </a>
+
+                    @endforeach
+
+                @endif
 
             @endif
 
         @endif
 
-    @endif
+    </nav>
+
+    <!-- User Account Information -->
+
+    <div class="getms-sidebar-footer">
+
+        <div
+            class="getms-sidebar-profile"
+            title="{{ $sidebarUser->name }} - {{ $roleLabel }}@if($sidebarUser->role === 'office_coordinator') - {{ $sidebarUser->office_name ?? 'Office unavailable' }}@endif"
+        >
+
+            <div class="getms-sidebar-avatar" aria-hidden="true">
+
+                {{ mb_strtoupper(mb_substr($sidebarUser->name, 0, 1)) }}
+
+            </div>
+
+            <div class="getms-sidebar-user-info getms-sidebar-label">
+
+                <div class="getms-sidebar-user-name">
+                    {{ $sidebarUser->name }}
+                </div>
+
+                <div class="getms-sidebar-user-role">
+                    {{ $roleLabel }}
+                </div>
+
+                @if($sidebarUser->role === 'office_coordinator')
+
+                    <div class="getms-sidebar-office">
+                        {{ $sidebarUser->office_name ?? 'Office unavailable' }}
+                    </div>
+
+                @endif
+
+            </div>
+
+        </div>
+
+        <!-- Logout -->
+
+        <form
+            method="POST"
+            action="{{ route('logout') }}"
+            onsubmit="return confirm('Are you sure you want to sign out?');"
+        >
+
+            @csrf
+
+            <button
+                type="submit"
+                class="getms-sidebar-logout"
+                aria-label="Sign out"
+                title="Sign out"
+            >
+
+                @include('partials.sidebar-icon', [
+                    'icon' => 'logout'
+                ])
+
+                <span class="getms-sidebar-label">
+                    Sign out
+                </span>
+
+            </button>
+
+        </form>
+
+    </div>
 
 </aside>
+
+<script
+    src="{{ asset('js/getms-sidebar.js') }}"
+    defer
+></script>
