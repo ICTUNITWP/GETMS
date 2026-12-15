@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use App\Support\ScheduleTiming;
 
 /*
 |--------------------------------------------------------------------------
@@ -420,15 +421,12 @@ function getmsCostFinalizationReadiness(
         ];
     }
 
-    if (
-        $schedule->start_date >
-        now('Asia/Colombo')->toDateString()
-    ) {
+    if (!ScheduleTiming::hasStarted($schedule->id)) {
 
         return [
             'ready' => false,
             'message' =>
-                'Financial finalization is available from the training start date.',
+                'Financial finalization is available from the training start time.',
         ];
     }
 
@@ -1119,7 +1117,7 @@ Route::get('/cost-management/{id}', function (
             ['scheduled', 'completed'],
             true
         ) &&
-        $schedule->start_date <= $today;
+        ScheduleTiming::hasStarted($schedule->id);
 
 
     /*
@@ -1193,7 +1191,11 @@ function getmsValidateActualCostEntry($scheduleId, bool $lock = false)
     $schedule = $query->first();
     abort_unless($schedule, 404);
     abort_unless(in_array($schedule->status, ['scheduled', 'completed'], true), 422, 'Schedule is not eligible for actual cost entry.');
-    abort_if($schedule->start_date > now('Asia/Colombo')->toDateString(), 422, 'Actual cost entry is available from the training start date.');
+    abort_if(
+        !ScheduleTiming::hasStarted($schedule->id),
+        422,
+        'Actual cost entry is available from the training start time.'
+    );
     abort_if(getmsScheduleHasFinalizedCosts($scheduleId, $lock), 422, 'Actual costs have already been finalized.');
     return $schedule;
 }

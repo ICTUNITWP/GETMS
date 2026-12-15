@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use App\Support\ScheduleTiming;
 
 /*
 |--------------------------------------------------------------------------
@@ -147,7 +148,10 @@ Route::get('/attendance-management', function (
                         'd.course_schedule_id',
                         'cs.id'
                     )
-                    ->where('d.training_date', '<=', $today)
+                    ->whereRaw(
+                        'TIMESTAMP(d.training_date, d.start_time) <= ?',
+                        [now('Asia/Colombo')->toDateTimeString()]
+                    )   
                     ->whereNotExists(function ($a) {
 
                         $a->selectRaw('1')
@@ -192,11 +196,9 @@ Route::get('/attendance-management', function (
 
         } elseif ($status === 'upcoming') {
 
-            $query->where(
-                'cs.start_date',
-                '>',
-                $today
-            );
+            $query->whereExists(function ($q) {
+                ScheduleTiming::upcomingQuery($q);
+            });
         }
     }
 
@@ -228,7 +230,10 @@ Route::get('/attendance-management', function (
         'pending_days' =>
             (clone $dayQuery)
                 ->whereNull('ats.id')
-                ->where('d.training_date', '<=', $today)
+                ->whereRaw(
+                    'TIMESTAMP(d.training_date, d.start_time) <= ?',
+                    [now('Asia/Colombo')->toDateTimeString()]
+                )
                 ->count(),
 
         'finalized_days' =>
@@ -239,7 +244,10 @@ Route::get('/attendance-management', function (
         'upcoming_days' =>
             (clone $dayQuery)
                 ->whereNull('ats.id')
-                ->where('d.training_date', '>', $today)
+                ->whereRaw(
+                    'TIMESTAMP(d.training_date, d.start_time) > ?',
+                    [now('Asia/Colombo')->toDateTimeString()]
+                )
                 ->count(),
     ];
 
@@ -305,7 +313,10 @@ Route::get('/attendance-management', function (
                     'd.course_schedule_id',
                     'cs.id'
                 )
-                ->where('d.training_date', '<=', $today)
+                ->whereRaw(
+                    'TIMESTAMP(d.training_date, d.start_time) <= ?',
+                    [now('Asia/Colombo')->toDateTimeString()]
+                )
                 ->whereNull('ats.id');
 
         }, 'pending_days')
@@ -549,9 +560,11 @@ function getmsValidateAttendanceDay(
     $today = now('Asia/Colombo')->toDateString();
 
     abort_unless(
-        $day->training_date <= $today,
+        ScheduleTiming::dayStart($day)->lte(
+            now('Asia/Colombo')
+        ),
         422,
-        'Attendance cannot be recorded before the training date.'
+        'Attendance cannot be recorded before the training start time.'
     );
 
     /*

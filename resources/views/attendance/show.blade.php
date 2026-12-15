@@ -171,7 +171,8 @@
             $day->attendance_session_id !== null;
 
         $isUpcoming =
-            $day->training_date > $today;
+            \App\Support\ScheduleTiming::dayStart($day)
+                ->gt(now('Asia/Colombo'));
 
         $isCancelled =
             $schedule->status === 'cancelled';

@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
+use App\Support\ScheduleTiming;
 
 function getmsSchedulingActor(Request $request)
 {
@@ -380,13 +381,16 @@ function getmsValidateSchedule(Request $request, $id = null)
         'remarks' => 'nullable|string|max:2000',
     ]);
 
-    $today = now('Asia/Colombo')->toDateString();
+    $trainingStart = Carbon::parse(
+        $data['start_date'] . ' ' . $data['start_time'],
+        'Asia/Colombo'
+    );
 
-    if ($data['start_date'] <= $today) {
+    if ($trainingStart->lte(now('Asia/Colombo'))) {
 
         throw ValidationException::withMessages([
             'start_date' =>
-                'The start date must be after today.'
+                'The training start date and time must be in the future.'
         ]);
     }
 
@@ -628,7 +632,7 @@ Route::get('/course-schedules/{id}/edit', function (Request $request, $id) {
 
     abort_unless(
         $schedule->status === 'scheduled' &&
-        $schedule->start_date > now('Asia/Colombo')->toDateString(),
+        ScheduleTiming::beforeStart($schedule->id),
         403
     );
 
@@ -700,7 +704,7 @@ Route::put('/course-schedules/{id}', function (Request $request, $id) {
 
         abort_unless(
             $schedule->status === 'scheduled' &&
-            $schedule->start_date > now('Asia/Colombo')->toDateString(),
+            ScheduleTiming::beforeStart($schedule->id),
             403
         );
 

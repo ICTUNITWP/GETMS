@@ -128,11 +128,15 @@
 
                         if ($schedule->status === 'scheduled') {
 
-                            if ($today > $schedule->end_date) {
+                            if (
+                                \App\Support\ScheduleTiming::hasEnded($schedule->id)
+                            ) {
 
                                 $displayStatus = 'Training Ended';
 
-                            } elseif ($today >= $schedule->start_date) {
+                            } elseif (
+                                \App\Support\ScheduleTiming::hasStarted($schedule->id)
+                            ) {
 
                                 $displayStatus = 'Ongoing';
                             }
@@ -245,7 +249,7 @@
 
                             @if(
                                 $schedule->status === 'scheduled' &&
-                                $schedule->start_date > $today &&
+                                \App\Support\ScheduleTiming::beforeStart($schedule->id) &&
                                 !$schedule->finalization_id
                             )
 

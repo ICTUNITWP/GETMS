@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use App\Support\ScheduleTiming;
 
 Route::get('/course-schedules/{id}/workspace', function (
     Request $request,
@@ -73,7 +74,8 @@ Route::get('/course-schedules/{id}/workspace', function (
 
     $canEnroll =
         $schedule->status === 'scheduled' &&
-        $schedule->start_date > $today &&
+        ScheduleTiming::beforeStart($schedule->id) &&
+        !getmsScheduleHasAttendance($schedule->id) &&
         $schedule->year >= now('Asia/Colombo')->year;
 
     $enrollments = null;

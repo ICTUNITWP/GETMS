@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use App\Support\ScheduleTiming;
 
 /*
 |--------------------------------------------------------------------------
@@ -208,7 +209,23 @@ Route::get('/course-enrollment/{id}', function (
             $courses->pluck('course_offering_id')
         )
         ->where('cs.status', 'scheduled')
-        ->where('cs.start_date', '>', $today)
+        ->whereExists(function ($q) {
+            ScheduleTiming::upcomingQuery($q);
+        })
+        ->whereNotExists(function ($q) {
+            $q->selectRaw('1')
+                ->from('attendance_sessions as ats')
+                ->join(
+                    'course_schedule_days as d',
+                    'd.id',
+                    '=',
+                    'ats.course_schedule_day_id'
+                )
+                ->whereColumn(
+                    'd.course_schedule_id',
+                    'cs.id'
+                );
+        })
         ->select('cs.*')
         ->selectSub(function ($q) {
 
@@ -366,12 +383,13 @@ Route::post('/course-enrollment/{id}/enroll', function (
 
         if (
             $schedule->status !== 'scheduled' ||
-            $schedule->start_date <= $today
+            !ScheduleTiming::beforeStart($schedule->id) ||
+            getmsScheduleHasAttendance($schedule->id)
         ) {
 
             throw ValidationException::withMessages([
                 'course_schedule_id' =>
-                    'This schedule is cancelled or has already reached its start date.'
+                    'This schedule is unavailable because it has started, been cancelled or has finalized attendance.'
             ]);
         }
 
@@ -638,10 +656,9 @@ function getmsHasPendingAttendance($scheduleId): bool
             'd.course_schedule_id',
             $scheduleId
         )
-        ->where(
-            'd.training_date',
-            '<=',
-            $today
+        ->whereRaw(
+            'TIMESTAMP(d.training_date, d.start_time) <= ?',
+            [now('Asia/Colombo')->toDateTimeString()]
         )
         ->whereNotExists(function ($q) {
 
@@ -958,7 +975,7 @@ Route::post(
 
             if ($data['action'] === 'correction') {
 
-                if ($today >= $schedule->start_date) {
+                if (!ScheduleTiming::beforeStart($schedule->id)) {
 
                     throw ValidationException::withMessages([
                         'action' =>

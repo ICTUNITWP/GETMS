@@ -319,8 +319,10 @@
 
                         $today = now('Asia/Colombo')->toDateString();
 
-                        $beforeStart =
-                            $today < $activeEnrollment->start_date;
+                    $beforeStart =
+                        \App\Support\ScheduleTiming::beforeStart(
+                            $activeEnrollment->course_schedule_id
+                        );
 
                     @endphp
 
