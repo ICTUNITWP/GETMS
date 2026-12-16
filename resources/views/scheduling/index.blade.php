@@ -101,15 +101,10 @@
             <thead>
 
                 <tr>
-                    <th>Schedule Code</th>
                     <th>Course</th>
-                    <th>Year</th>
                     <th>Venue</th>
                     <th>Start Date</th>
                     <th>End Date</th>
-                    <th>Estimated Cost (LKR)</th>
-                    <th>Actual Cost (LKR)</th>
-                    <th>Financial Status</th>
                     <th>Status</th>
                     <th>Actions</th>
                 </tr>
@@ -146,92 +141,13 @@
 
                     <tr>
 
-                        <td>{{ $schedule->schedule_code }}</td>
-
                         <td>{{ $schedule->course_name }}</td>
-
-                        <td>{{ $schedule->year }}</td>
 
                         <td>{{ $schedule->venue }}</td>
 
                         <td>{{ $schedule->start_date }}</td>
 
                         <td>{{ $schedule->end_date }}</td>
-
-                        <td>
-                            {{ number_format(
-                                $schedule->estimated_total,
-                                2
-                            ) }}
-                        </td>
-
-
-                        <td>
-
-                            @if(
-                                $schedule->actual_count > 0 ||
-                                $schedule->finalization_id
-                            )
-
-                                {{ number_format(
-                                    $schedule->actual_total,
-                                    2
-                                ) }}
-
-                            @else
-
-                                <span class="muted">
-                                    Not Entered
-                                </span>
-
-                            @endif
-
-                        </td>
-
-
-                        <td>
-
-                            @if($schedule->finalization_id)
-
-                                <span style="
-                                    color:#15803D;
-                                    font-weight:600;
-                                ">
-
-                                    Finalized
-
-                                </span>
-
-                            @elseif($schedule->status === 'cancelled')
-
-                                <span class="muted">
-
-                                    Cancelled Schedule
-
-                                </span>
-
-                            @elseif($schedule->actual_count > 0)
-
-                                <span style="
-                                    color:#087E8B;
-                                    font-weight:600;
-                                ">
-
-                                    In Progress
-
-                                </span>
-
-                            @else
-
-                                <span style="color:#B45309;">
-
-                                    Pending Entry
-
-                                </span>
-
-                            @endif
-
-                        </td>
 
                         <td>
                             {{ ucfirst($displayStatus) }}
@@ -317,7 +233,7 @@
 
                     <tr>
 
-                        <td colspan="11">
+                        <td colspan="6">
                             No course schedules found.
                         </td>
 

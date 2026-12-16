@@ -339,8 +339,10 @@
                             $status = 'Pending Attendance';
                             $statusClass = 'attendance-pending';
 
-                        elseif (
-                            \App\Support\ScheduleTiming::beforeStart($schedule->id)
+                        } elseif (
+                            \App\Support\ScheduleTiming::beforeStart(
+                                $schedule->id
+                            )
                         ) {
 
                             $status = 'Upcoming';

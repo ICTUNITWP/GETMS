@@ -808,8 +808,7 @@ Route::post('/course-schedules/{id}/cancel', function (
 
             abort_unless(
                 $schedule->status === 'scheduled' &&
-                $schedule->start_date >
-                    now('Asia/Colombo')->toDateString(),
+                ScheduleTiming::beforeStart($schedule->id),
                 403
             );
 

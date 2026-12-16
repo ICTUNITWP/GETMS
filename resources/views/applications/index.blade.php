@@ -233,23 +233,18 @@
 
     <div class="table-wrapper">
 
-        <table>
+        <table class="candidate-applications-table">
 
             <thead>
-
                 <tr>
-                    <th>ID</th>
                     <th>Candidate</th>
                     <th>Office</th>
-                    <th>Year</th>
                     <th>Requested</th>
                     <th>Pending</th>
                     <th>Enrolled</th>
                     <th>Pool</th>
-                    <th>Registration Status</th>
                     <th>Action</th>
                 </tr>
-
             </thead>
 
             <tbody>
@@ -278,8 +273,6 @@
                             {{ $application->office_name }}
                         </td>
 
-                        <td>{{ $application->year }}</td>
-
                         <td>
                             {{ $application->requested_count }}
                         </td>
@@ -302,17 +295,6 @@
                             {{ $application->pool_count }}
                         </td>
 
-                        <td>
-
-                            <span class="status-label">
-
-                                {{ ucfirst($application->status) }}
-
-                            </span>
-
-                        </td>
-
-                        <td>
 
                             <a class="btn"
                                href="{{ route('applications.show', $application->id) }}">
@@ -329,7 +311,7 @@
 
                     <tr>
 
-                        <td colspan="10"
+                        <td colspan="7"
                             style="text-align:center; padding:30px;">
 
                             No matching candidate applications found.

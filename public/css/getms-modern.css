@@ -2144,3 +2144,11 @@ body.getms-shell > main {
     }
 
 }
+
+/* Candidate Applications Table */
+
+.candidate-applications-table th,
+.candidate-applications-table td {
+    text-align: center;
+    vertical-align: middle;
+}
