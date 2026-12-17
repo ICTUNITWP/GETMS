@@ -103,9 +103,6 @@
             font-size: 14px;
         }
 
-        .btn-secondary {
-            background: #64748B;
-        }
 
         .btn-danger {
             background: #B91C1C;

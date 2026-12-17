@@ -253,8 +253,6 @@
 
                     <tr>
 
-                        <td>{{ $application->id }}</td>
-
                         <td>
 
                             <strong>
@@ -295,14 +293,13 @@
                             {{ $application->pool_count }}
                         </td>
 
-
+                        <td>
                             <a class="btn"
-                               href="{{ route('applications.show', $application->id) }}">
+                            href="{{ route('applications.show', $application->id) }}">
 
                                 View
 
                             </a>
-
                         </td>
 
                     </tr>

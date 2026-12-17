@@ -2152,3 +2152,27 @@ body.getms-shell > main {
     text-align: center;
     vertical-align: middle;
 }
+
+/* Left-align Candidate column */
+
+.candidate-applications-table th:first-child,
+.candidate-applications-table td:first-child {
+    text-align: left;
+}
+
+/* Global Secondary Button Styling */
+
+.btn-secondary {
+    background: #E7F5F4;
+    color: #0F4C5C;
+    border: 1px solid #087E8B;
+}
+
+/* Secondary Button Hover */
+
+.btn-secondary:hover {
+    background: #0F4C5C;
+    color: #FFFFFF;
+    border-color: #0F4C5C;
+    filter: none;
+}
