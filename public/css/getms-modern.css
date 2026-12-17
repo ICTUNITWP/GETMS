@@ -2176,3 +2176,155 @@ body.getms-shell > main {
     border-color: #0F4C5C;
     filter: none;
 }
+
+/* ========================================
+   PTR TRAINING OVERVIEW DASHBOARD
+======================================== */
+
+.dashboard-welcome {
+    color: #64748B;
+    font-size: 16px;
+    margin: 0 0 24px;
+}
+
+.training-overview {
+    margin-top: 20px;
+}
+
+.training-overview h2 {
+    color: #0F4C5C;
+    margin-bottom: 24px;
+}
+
+.training-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.training-stat-card {
+    grid-column: span 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 22px;
+    background: #FFFFFF;
+    border: 1px solid #DCE6E8;
+    border-top: 4px solid #087E8B;
+    border-radius: 12px;
+    text-decoration: none;
+    min-width: 0;
+    transition: transform .2s ease,
+                box-shadow .2s ease,
+                background .2s ease;
+}
+
+.training-stat-card[href]:hover {
+    background: #F6F9FB;
+    transform: translateY(-3px);
+    box-shadow: 0 6px 18px rgba(15, 76, 92, 0.12);
+}
+
+.training-stat-summary {
+    grid-column: span 5;
+    background: #E7F5F4;
+}
+
+.training-stat-icon {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: #E7F5F4;
+    color: #087E8B;
+}
+
+.training-stat-icon svg {
+    width: 25px;
+    height: 25px;
+}
+
+.training-stat-summary .training-stat-icon {
+    background: #FFFFFF;
+}
+
+.training-stat-label {
+    color: #0F4C5C;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.training-stat-number {
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: #087E8B;
+}
+
+.training-stat-warning {
+    border-top-color: #B45309;
+}
+
+.training-stat-warning .training-stat-number {
+    color: #B45309;
+}
+
+.training-stat-success {
+    border-top-color: #15803D;
+}
+
+.training-stat-success .training-stat-number {
+    color: #15803D;
+}
+
+.training-stat-danger {
+    border-top-color: #B91C1C;
+}
+
+.training-stat-danger .training-stat-number {
+    color: #B91C1C;
+}
+
+/* Responsive Dashboard */
+
+@media (max-width: 1200px) {
+
+    .training-overview-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .training-stat-summary {
+        grid-column: span 3;
+    }
+
+    .training-stat-card {
+        padding: 18px;
+    }
+}
+
+@media (max-width: 768px) {
+
+    .training-overview-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .training-stat-card,
+    .training-stat-summary {
+        grid-column: span 1;
+    }
+
+    .training-stat-number {
+        font-size: 30px;
+    }
+}
+
+@media (max-width: 420px) {
+
+    .training-overview-grid {
+        grid-template-columns: 1fr;
+    }
+}

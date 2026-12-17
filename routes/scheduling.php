@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
 use App\Support\ScheduleTiming;
+use App\Support\TrainingOverview;
 
 function getmsSchedulingActor(Request $request)
 {
@@ -182,7 +183,17 @@ Route::get('/course-schedules', function (Request $request) {
 
     $filters = $request->validate([
         'offering' => 'nullable|integer|exists:course_offerings,id',
+
+        'year' => 'nullable|integer|exists:training_years,id',
+
+        'status' => 'nullable|in:upcoming,ongoing,awaiting_completion,completed,cancelled,other',
     ]);
+
+    $selectedYear = !empty($filters['year'])
+        ? DB::table('training_years')
+            ->where('id', $filters['year'])
+            ->first()
+        : null;
 
     $selectedOffering = null;
 
@@ -245,15 +256,28 @@ Route::get('/course-schedules', function (Request $request) {
 
         })
 
-        ->orderByDesc('cs.start_date')
+        ->when($filters['year'] ?? null, function ($query, $year) {
 
-        ->get();
+            $query->where('co.training_year_id', $year);
+
+        });
+
+        TrainingOverview::withStatus(
+            $schedules,
+            $filters['status'] ?? null
+        );
+
+        $schedules = $schedules
+            ->orderByDesc('cs.start_date')
+            ->get();
 
 
         return response()->view('scheduling.index', compact(
             'user',
             'schedules',
-            'selectedOffering'
+            'selectedOffering',
+            'selectedYear',
+            'filters'
         ))->header('Cache-Control', 'no-store');
 
 })->name('schedules.index');

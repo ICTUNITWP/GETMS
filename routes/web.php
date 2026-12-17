@@ -2,7 +2,8 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
-
+use Illuminate\Support\Facades\DB;
+use App\Support\TrainingOverview;
 
 /*
 |--------------------------------------------------------------------------
@@ -23,59 +24,38 @@ Route::get('/', function (Request $r) {
 
     $u = getmsActor($r);
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Office Coordinator Dashboard
-    |--------------------------------------------------------------------------
-    */
-
     if ($u->role === 'office_coordinator') {
 
         return redirect()->route('oc.dashboard');
     }
 
+    $trainingSummary = null;
 
-    /*
-    |--------------------------------------------------------------------------
-    | PTR Officer Financial Summary
-    |--------------------------------------------------------------------------
-    */
+    $trainingYear = now('Asia/Colombo')->year;
 
-    $financialSummary = null;
-
-    $financialYear = now('Asia/Colombo')->year;
+    $trainingYearId = null;
 
     if (
         $u->role === 'ptr_officer' &&
         app()->environment('local')
     ) {
 
-        $financialSummary =
-            getmsDashboardCostSummary(
-                $financialYear
-            );
+        $trainingYearId = DB::table('training_years')
+            ->where('year', $trainingYear)
+            ->value('id');
+
+        $trainingSummary = TrainingOverview::summary(
+            $trainingYearId
+        );
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Main Dashboard Response
-    |--------------------------------------------------------------------------
-    */
-
     return response()
-
         ->view('dashboard', [
-
             'user' => $u,
-
-            'financialSummary' => $financialSummary,
-
-            'financialYear' => $financialYear,
-
+            'trainingSummary' => $trainingSummary,
+            'trainingYear' => $trainingYear,
+            'trainingYearId' => $trainingYearId,
         ])
-
         ->header('Cache-Control', 'no-store');
 
 });

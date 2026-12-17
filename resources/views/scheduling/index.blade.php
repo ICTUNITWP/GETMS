@@ -33,6 +33,54 @@
     Manage scheduled training programmes.
 </p>
 
+@if($selectedYear || !empty($filters['status']))
+
+    <div class="card">
+
+        <p>
+
+            @if($selectedYear)
+
+                <strong>Training Year:</strong>
+                {{ $selectedYear->year }}
+
+            @endif
+
+            @if(!empty($filters['status']))
+
+                <strong style="margin-left:15px;">
+                    Status:
+                </strong>
+
+                {{ \App\Support\TrainingOverview::LABELS[
+                    $filters['status']
+                ] }}
+
+            @endif
+
+        </p>
+
+        <a href="{{ route('schedules.index',
+            $selectedOffering
+                ? ['offering' => $selectedOffering->id]
+                : []
+        ) }}" class="btn btn-secondary">
+
+            Clear Filters
+
+        </a>
+
+        <a href="{{ url('/') }}"
+           class="btn btn-secondary">
+
+            Back to Dashboard
+
+        </a>
+
+    </div>
+
+@endif
+
 <p>
 
     @if(
@@ -117,25 +165,10 @@
 
                     @php
 
-                        $today = now('Asia/Colombo')->toDateString();
-
-                        $displayStatus = $schedule->status;
-
-                        if ($schedule->status === 'scheduled') {
-
-                            if (
-                                \App\Support\ScheduleTiming::hasEnded($schedule->id)
-                            ) {
-
-                                $displayStatus = 'Training Ended';
-
-                            } elseif (
-                                \App\Support\ScheduleTiming::hasStarted($schedule->id)
-                            ) {
-
-                                $displayStatus = 'Ongoing';
-                            }
-                        }
+                        $displayStatus =
+                            \App\Support\TrainingOverview::LABELS[
+                                $schedule->overview_status
+                            ] ?? ucfirst($schedule->status);
 
                     @endphp
 
