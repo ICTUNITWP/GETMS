@@ -244,6 +244,33 @@
 
 </main>
 
+<script>
+    document.querySelectorAll(
+        'input.estimated-cost, input.actual-cost-input'
+    ).forEach(function (input) {
+
+        input.addEventListener('wheel', function (event) {
+
+            if (document.activeElement === input) {
+                event.preventDefault();
+            }
+
+        }, { passive: false });
+
+        input.addEventListener('keydown', function (event) {
+
+            if (
+                event.key === 'ArrowUp' ||
+                event.key === 'ArrowDown'
+            ) {
+                event.preventDefault();
+            }
+
+        });
+
+    });
+</script>
+
 </body>
 
 </html>

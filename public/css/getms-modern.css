@@ -2328,3 +2328,21 @@ body.getms-shell > main {
         grid-template-columns: 1fr;
     }
 }
+
+/* Remove spinner arrows from cost input fields */
+
+input.estimated-cost::-webkit-inner-spin-button,
+input.estimated-cost::-webkit-outer-spin-button,
+input.actual-cost-input::-webkit-inner-spin-button,
+input.actual-cost-input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+/* Firefox and other supported browsers */
+
+input.estimated-cost,
+input.actual-cost-input {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
