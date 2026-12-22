@@ -1,140 +1,80 @@
-
 @php
-
     $summary = $reportData['summary'];
-
     $statusCounts = $reportData['statusCounts'];
-
     $rows = $reportData['rows'];
-
-    $enrollmentHistory =
-        $reportData['enrollmentHistory'];
-
+    $enrollmentHistory = $reportData['enrollmentHistory'];
+    $showExportFields = $isPdf ?? false;
 @endphp
-
 
 {{-- Summary Statistics --}}
 
 <div class="report-summary-grid">
 
     <div class="report-summary-card">
-
         <span class="muted">
-
             Eligible Course Requests
-
         </span>
 
         <h2>
-
-            {{ number_format(
-                $summary->total_requests
-            ) }}
-
+            {{ number_format($summary->total_requests) }}
         </h2>
-
     </div>
 
-
     <div class="report-summary-card">
-
         <span class="muted">
-
             Unique Candidates
-
         </span>
 
         <h2>
-
-            {{ number_format(
-                $summary->unique_candidates
-            ) }}
-
+            {{ number_format($summary->unique_candidates) }}
         </h2>
-
     </div>
 
-
     <div class="report-summary-card">
-
         <span class="muted">
-
             Annual Registrations
-
         </span>
 
         <h2>
-
-            {{ number_format(
-                $summary->total_registrations
-            ) }}
-
+            {{ number_format($summary->total_registrations) }}
         </h2>
-
     </div>
 
-
     <div class="report-summary-card">
-
         <span class="muted">
-
             Represented Course Offerings
-
         </span>
 
         <h2>
-
-            {{ number_format(
-                $summary->total_offerings
-            ) }}
-
+            {{ number_format($summary->total_offerings) }}
         </h2>
-
     </div>
 
-
     <div class="report-summary-card">
-
         <span class="muted">
-
             Pending Enrollment
-
         </span>
 
         <h2 style="color:#B45309;">
-
             {{ number_format(
-                $statusCounts->get(
-                    'pending_enrollment',
-                    0
-                )
+                $statusCounts->get('pending_enrollment', 0)
             ) }}
-
         </h2>
-
     </div>
 
-
     <div class="report-summary-card">
-
         <span class="muted">
-
             Pool Requests
-
         </span>
 
         <h2 style="color:#087E8B;">
-
             {{ number_format(
                 $statusCounts->get('pool', 0)
             ) }}
-
         </h2>
-
     </div>
 
 </div>
-
 
 <div class="report-date-note">
 
@@ -151,7 +91,6 @@
 
 </div>
 
-
 <p class="muted">
 
     Each row represents one eligible course request.
@@ -160,7 +99,6 @@
     may appear in multiple rows.
 
 </p>
-
 
 {{-- Candidate Pool Table --}}
 
@@ -178,13 +116,16 @@
 
                 <th>Office</th>
 
-                <th>Training Year</th>
+                @if($showExportFields)
+                    <th>Training Year</th>
+                @endif
 
                 <th>Requested Course</th>
 
-                <th>Request Date</th>
-
-                <th>Status</th>
+                @if($showExportFields)
+                    <th>Request Date</th>
+                    <th>Status</th>
+                @endif
 
                 <th>Previous Enrollments</th>
 
@@ -194,7 +135,6 @@
 
         </thead>
 
-
         <tbody>
 
             @forelse($rows as $row)
@@ -202,152 +142,123 @@
                 <tr>
 
                     <td>
-
-                        {{ $rows->firstItem()
-                            + $loop->index }}
-
+                        {{ $rows->firstItem() + $loop->index }}
                     </td>
-
 
                     <td>
 
                         <strong>
-
                             {{ $row->candidate_name }}
-
                         </strong>
 
                         <div class="muted">
-
                             {{ $row->designation }}
-
                         </div>
 
                     </td>
-
 
                     <td>
 
                         {{ $row->office_name }}
 
                         <div class="muted">
-
                             {{ $row->office_code }}
-
                         </div>
 
                     </td>
 
+                    @if($showExportFields)
 
-                    <td>
+                        <td>
+                            {{ $row->year }}
+                        </td>
 
-                        {{ $row->year }}
-
-                    </td>
-
+                    @endif
 
                     <td>
 
                         <strong>
-
                             {{ $row->course_name }}
-
                         </strong>
 
                         <div class="muted">
-
                             {{ $row->course_code }}
-
                         </div>
 
                     </td>
 
+                    @if($showExportFields)
 
-                    <td>
+                        <td>
 
-                        {{ \Carbon\Carbon::parse(
-                            $row->requested_at
-                        )->format('Y-m-d') }}
+                            {{ \Carbon\Carbon::parse(
+                                $row->requested_at
+                            )->format('Y-m-d') }}
 
-                    </td>
+                        </td>
 
+                        <td>
 
-                    <td>
+                            <span class="report-status
+                                report-status-warning">
 
-                        <span class="report-status
-                            report-status-warning">
+                                {{ $report['statuses'][
+                                    $row->request_status
+                                ] ?? ucfirst(
+                                    $row->request_status
+                                ) }}
 
-                            {{ $report['statuses'][
-                                $row->request_status
-                            ] ?? ucfirst(
-                                $row->request_status
-                            ) }}
+                            </span>
 
-                        </span>
+                        </td>
 
-                    </td>
-
+                    @endif
 
                     <td>
 
                         @php
 
-                            $history =
-                                $enrollmentHistory->get(
-                                    $row->request_id,
-                                    collect()
-                                );
+                            $history = $enrollmentHistory->get(
+                                $row->request_id,
+                                collect()
+                            );
 
                         @endphp
-
 
                         @if($history->isNotEmpty())
 
                             <details @if($isPdf ?? false) open @endif>
 
-                                <summary
-                                    class="report-history-toggle">
+                                <summary class="report-history-toggle">
 
                                     {{ $history->count() }}
-
                                     Enrollment(s)
 
                                 </summary>
 
-
                                 @foreach($history as $item)
 
-                                    <div
-                                        class="report-history-item">
+                                    <div class="report-history-item">
 
                                         <strong>
-
                                             {{ $item->schedule_code }}
-
                                         </strong>
-
 
                                         <div class="muted">
 
                                             {{ $item->start_date }}
-
                                             -
-
                                             {{ $item->end_date }}
 
                                         </div>
-
 
                                         <div>
 
                                             Enrollment:
 
-                                            {{ ucfirst(
-                                                $item->status
-                                            ) }}
+                                            {{ ucfirst($item->status) }}
 
                                         </div>
-
 
                                         <div class="muted">
 
@@ -358,7 +269,6 @@
                                             ) }}
 
                                         </div>
-
 
                                         @if($item->status_reason)
 
@@ -390,14 +300,12 @@
 
                     </td>
 
-
                     <td>
 
                         <a href="{{ route(
                             'enrollment.show',
                             $row->registration_id
                         ) }}"
-
                            class="btn btn-secondary">
 
                             View Enrollment
@@ -412,7 +320,7 @@
 
                 <tr>
 
-                    <td colspan="9"
+                    <td colspan="{{ $showExportFields ? 9 : 6 }}"
                         style="text-align:center;">
 
                         No eligible course requests
@@ -429,7 +337,6 @@
     </table>
 
 </div>
-
 
 @include('reports.partials.pagination', [
     'paginator' => $rows

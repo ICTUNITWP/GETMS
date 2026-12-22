@@ -433,6 +433,10 @@
 
 {{-- Schedule-wise Financial Records --}}
 
+@php
+    $showExportFields = $isPdf ?? false;
+@endphp
+
 <div class="report-financial-section">
 
     <h3>Schedule-wise Financial Records</h3>
@@ -448,7 +452,6 @@
         for historical reporting.
 
     </p>
-
 
     <div class="table-wrapper">
 
@@ -466,22 +469,29 @@
 
                     <th>Training Dates</th>
 
-                    <th>Estimated (LKR)</th>
+                    @if($showExportFields)
 
-                    <th>Actual (LKR)</th>
+                        <th>Estimated (LKR)</th>
+
+                        <th>Actual (LKR)</th>
+
+                    @endif
 
                     <th>Variance (LKR)</th>
 
-                    <th>Financial Status</th>
+                    @if($showExportFields)
 
-                    <th>Schedule Status</th>
+                        <th>Financial Status</th>
+
+                        <th>Schedule Status</th>
+
+                    @endif
 
                     <th>Actions</th>
 
                 </tr>
 
             </thead>
-
 
             <tbody>
 
@@ -492,7 +502,6 @@
                         $financialClass = match (
                             $row->financial_status
                         ) {
-
                             'finalized' =>
                                 'report-status-success',
 
@@ -501,73 +510,51 @@
 
                             default =>
                                 'report-status-neutral',
-
                         };
-
 
                         $financialLabel = match (
                             $row->financial_status
                         ) {
-
                             'finalized' => 'Finalized',
 
                             'provisional' => 'Provisional',
 
                             default => 'Not Entered',
-
                         };
 
                     @endphp
-
 
                     <tr>
 
                         <td>
 
-                            {{ $rows->firstItem()
-                                + $loop->index }}
+                            {{ $rows->firstItem() + $loop->index }}
 
                         </td>
-
 
                         <td>
 
                             <strong>
-
                                 {{ $row->course_name }}
-
                             </strong>
 
                             <div class="muted">
-
                                 {{ $row->schedule_code }}
-
                             </div>
 
                             <div class="muted">
-
                                 {{ $row->venue }}
-
                             </div>
 
-                        </td>
-
-
-                        <td>{{ $row->year }}</td>
-
-
-                        <td>
-
-                            {{ $row->start_date }}
-
                             @if(
-                                $row->start_date
-                                !== $row->end_date
+                                !$showExportFields
+                                && $row->schedule_status === 'cancelled'
                             )
 
-                                <div class="muted">
+                                <div style="color:#DC2626;">
 
-                                    to {{ $row->end_date }}
+                                    Cancelled — Excluded from
+                                    operational totals
 
                                 </div>
 
@@ -575,68 +562,75 @@
 
                         </td>
 
+                        <td>
 
-                        <td class="report-financial-amount">
-
-                            {{ number_format(
-                                $row->estimated_total,
-                                2
-                            ) }}
+                            {{ $row->year }}
 
                         </td>
 
+                        <td>
 
-                        <td class="report-financial-amount">
+                            {{ $row->start_date }}
 
-                            @if(
-                                $row->financial_status
-                                === 'not_entered'
-                            )
+                            @if($row->start_date !== $row->end_date)
 
-                                <span class="muted">
-
-                                    Not Entered
-
-                                </span>
-
-                            @else
-
-                                {{ number_format(
-                                    $row->actual_total,
-                                    2
-                                ) }}
+                                <div class="muted">
+                                    to {{ $row->end_date }}
+                                </div>
 
                             @endif
 
                         </td>
 
+                        @if($showExportFields)
+
+                            <td class="report-financial-amount">
+
+                                {{ number_format(
+                                    $row->estimated_total,
+                                    2
+                                ) }}
+
+                            </td>
+
+                            <td class="report-financial-amount">
+
+                                @if($row->financial_status === 'not_entered')
+
+                                    <span class="muted">
+                                        Not Entered
+                                    </span>
+
+                                @else
+
+                                    {{ number_format(
+                                        $row->actual_total,
+                                        2
+                                    ) }}
+
+                                @endif
+
+                            </td>
+
+                        @endif
 
                         <td class="report-financial-amount">
 
                             @if($row->variance === null)
 
                                 <span class="muted">
-
                                     N/A
-
                                 </span>
 
                             @else
 
                                 <strong style="color:{{
-                                    $row->budget_status
-                                        === 'over_budget'
-
+                                    $row->budget_status === 'over_budget'
                                         ? '#DC2626'
-
                                         : (
-                                            $row->financial_status
-                                                === 'finalized'
-                                            && $row->budget_status
-                                                === 'below_budget'
-
+                                            $row->financial_status === 'finalized'
+                                            && $row->budget_status === 'below_budget'
                                                 ? '#15803D'
-
                                                 : '#475569'
                                         )
                                 }};">
@@ -648,38 +642,23 @@
 
                                 </strong>
 
-
                                 <div class="muted">
 
-                                    @if(
-                                        $row->budget_status
-                                        === 'over_budget'
-                                    )
+                                    @if($row->budget_status === 'over_budget')
 
                                         Over Budget
 
-                                    @elseif(
-                                        $row->budget_status
-                                        === 'below_budget'
-                                    )
+                                    @elseif($row->budget_status === 'below_budget')
 
-                                        {{ $row->financial_status
-                                            === 'finalized'
-
+                                        {{ $row->financial_status === 'finalized'
                                             ? 'Under Budget'
-
-                                            : 'Provisionally Below Budget'
-                                        }}
+                                            : 'Provisionally Below Budget' }}
 
                                     @else
 
-                                        {{ $row->financial_status
-                                            === 'finalized'
-
+                                        {{ $row->financial_status === 'finalized'
                                             ? 'On Budget'
-
-                                            : 'Provisionally On Budget'
-                                        }}
+                                            : 'Provisionally On Budget' }}
 
                                     @endif
 
@@ -689,84 +668,69 @@
 
                         </td>
 
+                        @if($showExportFields)
 
-                        <td>
+                            <td>
 
-                            <span class="report-status
-                                {{ $financialClass }}">
+                                <span class="report-status {{ $financialClass }}">
 
-                                {{ $financialLabel }}
+                                    {{ $financialLabel }}
 
-                            </span>
+                                </span>
 
+                                @if($row->finalized_at)
 
-                            @if($row->finalized_at)
+                                    <div class="muted">
 
-                                <div class="muted">
+                                        {{ \Carbon\Carbon::parse(
+                                            $row->finalized_at,
+                                            config('app.timezone')
+                                        )->timezone(
+                                            'Asia/Colombo'
+                                        )->format('Y-m-d H:i') }}
 
-                                    {{ \Carbon\Carbon::parse(
-                                        $row->finalized_at,
-                                        config('app.timezone')
-                                    )->timezone(
-                                        'Asia/Colombo'
-                                    )->format('Y-m-d H:i') }}
+                                    </div>
 
-                                </div>
+                                    <div class="muted">
 
-                                <div class="muted">
+                                        By: {{ $row->finalized_by_name }}
 
-                                    By:
+                                    </div>
 
-                                    {{ $row->finalized_by_name }}
+                                @endif
 
-                                </div>
+                            </td>
 
-                            @endif
+                            <td>
 
-                        </td>
+                                <span class="report-status
+                                    {{ $row->schedule_status === 'cancelled'
+                                        ? 'report-status-danger'
+                                        : (
+                                            $row->schedule_status === 'completed'
+                                                ? 'report-status-success'
+                                                : 'report-status-neutral'
+                                        )
+                                    }}">
 
+                                    {{ ucfirst($row->schedule_status) }}
 
-                        <td>
+                                </span>
 
-                            <span class="report-status
-                                {{ $row->schedule_status
-                                    === 'cancelled'
+                                @if($row->schedule_status === 'cancelled')
 
-                                    ? 'report-status-danger'
+                                    <div class="muted">
 
-                                    : (
-                                        $row->schedule_status
-                                            === 'completed'
+                                        Excluded from
+                                        operational totals
 
-                                            ? 'report-status-success'
+                                    </div>
 
-                                            : 'report-status-neutral'
-                                    )
-                                }}">
+                                @endif
 
-                                {{ ucfirst(
-                                    $row->schedule_status
-                                ) }}
+                            </td>
 
-                            </span>
-
-
-                            @if(
-                                $row->schedule_status
-                                === 'cancelled'
-                            )
-
-                                <div class="muted">
-
-                                    Excluded from
-                                    operational totals
-
-                                </div>
-
-                            @endif
-
-                        </td>
-
+                        @endif
 
                         <td>
 
@@ -774,7 +738,6 @@
                                 'costs.show',
                                 $row->schedule_id
                             ) }}"
-
                                class="btn btn-secondary">
 
                                 View Costs
@@ -789,7 +752,7 @@
 
                     <tr>
 
-                        <td colspan="10"
+                        <td colspan="{{ $showExportFields ? 10 : 6 }}"
                             style="text-align:center;">
 
                             No financial records match
@@ -806,7 +769,6 @@
         </table>
 
     </div>
-
 
     @include('reports.partials.pagination', [
         'paginator' => $rows

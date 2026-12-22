@@ -1,49 +1,36 @@
-
 @php
-
     $summary = $reportData['summary'];
-
-    $attendanceRate =
-        $reportData['attendanceRate'];
-
+    $attendanceRate = $reportData['attendanceRate'];
     $rows = $reportData['rows'];
+    $showExportFields = $isPdf ?? false;
 
     $summaryCards = [
-
         [
             'Attendance Records',
             $summary->total_records
         ],
-
         [
             'Unique Candidates',
             $summary->unique_candidates
         ],
-
         [
             'Represented Sessions',
             $summary->total_sessions
         ],
-
         [
             'Represented Schedules',
             $summary->total_schedules
         ],
-
         [
             'Present Records',
             $summary->present_count
         ],
-
         [
             'Absent Records',
             $summary->absent_count
         ],
-
     ];
-
 @endphp
-
 
 {{-- Attendance Summary --}}
 
@@ -54,39 +41,27 @@
         <div class="report-summary-card">
 
             <span class="muted">
-
                 {{ $label }}
-
             </span>
 
             <h2>
-
                 {{ number_format($value) }}
-
             </h2>
 
         </div>
 
     @endforeach
 
-
     <div class="report-summary-card">
 
         <span class="muted">
-
             Attendance Rate
-
         </span>
 
         <h2 style="color:#087E8B;">
 
             {{ $attendanceRate !== null
-
-                ? number_format(
-                    $attendanceRate,
-                    2
-                ) . '%'
-
+                ? number_format($attendanceRate, 2) . '%'
                 : 'N/A' }}
 
         </h2>
@@ -94,7 +69,6 @@
     </div>
 
 </div>
-
 
 {{-- Attendance Distribution --}}
 
@@ -118,17 +92,13 @@
 
         </div>
 
-
         <div class="report-attendance-legend">
 
             <span style="color:#087E8B;">
 
                 Present:
 
-                {{ number_format(
-                    $attendanceRate,
-                    2
-                ) }}%
+                {{ number_format($attendanceRate, 2) }}%
 
             </span>
 
@@ -137,8 +107,7 @@
                 Absent:
 
                 {{ number_format(
-                    100 - $attendanceRate,
-                    2
+                    100 - $attendanceRate, 2
                 ) }}%
 
             </span>
@@ -148,7 +117,6 @@
     </div>
 
 @endif
-
 
 <div class="report-date-note">
 
@@ -164,7 +132,6 @@
 
 </div>
 
-
 <p class="muted">
 
     Matching table records:
@@ -172,7 +139,6 @@
     {{ number_format($rows->total()) }}
 
 </p>
-
 
 {{-- Attendance Table --}}
 
@@ -194,22 +160,29 @@
 
                 <th>Course / Schedule</th>
 
-                <th>Training Day</th>
+                @if($showExportFields)
 
-                <th>Training Date</th>
+                    <th>Training Day</th>
+
+                    <th>Training Date</th>
+
+                @endif
 
                 <th>Attendance</th>
 
-                <th>Current Enrollment Status</th>
+                @if($showExportFields)
 
-                <th>Finalized By</th>
+                    <th>Current Enrollment Status</th>
+
+                    <th>Finalized By</th>
+
+                @endif
 
                 <th>Actions</th>
 
             </tr>
 
         </thead>
-
 
         <tbody>
 
@@ -219,144 +192,119 @@
 
                     <td>
 
-                        {{ $rows->firstItem()
-                            + $loop->index }}
+                        {{ $rows->firstItem() + $loop->index }}
 
                     </td>
-
 
                     <td>
 
                         <strong>
-
                             {{ $row->candidate_name }}
-
                         </strong>
 
                         <div class="muted">
-
                             {{ $row->designation }}
-
                         </div>
 
-                        @if(
-                            $row->registration_status
-                            === 'cancelled'
-                        )
+                        @if($row->registration_status === 'cancelled')
 
                             <div style="color:#DC2626;">
-
                                 Registration Cancelled
-
                             </div>
 
                         @endif
 
                     </td>
 
-
                     <td>
 
                         {{ $row->office_name }}
 
                         <div class="muted">
-
                             {{ $row->office_code }}
-
                         </div>
 
                     </td>
 
-
-                    <td>{{ $row->year }}</td>
-
+                    <td>
+                        {{ $row->year }}
+                    </td>
 
                     <td>
 
                         <strong>
-
                             {{ $row->course_name }}
-
                         </strong>
 
                         <div class="muted">
-
                             {{ $row->schedule_code }}
-
                         </div>
 
                         <div class="muted">
 
                             Schedule:
 
-                            {{ ucfirst(
-                                $row->schedule_status
-                            ) }}
+                            {{ ucfirst($row->schedule_status) }}
 
                         </div>
 
                     </td>
 
+                    @if($showExportFields)
 
-                    <td>
+                        <td>
 
-                        Day {{ $row->day_number }}
+                            Day {{ $row->day_number }}
 
-                    </td>
+                        </td>
 
+                        <td>
 
-                    <td>
+                            {{ $row->training_date }}
 
-                        {{ $row->training_date }}
+                        </td>
 
-                    </td>
-
+                    @endif
 
                     <td>
 
                         <span class="report-status
-                            {{ $row->attendance_status
-                                === 'present'
-
+                            {{ $row->attendance_status === 'present'
                                 ? 'report-status-success'
-
                                 : 'report-status-danger' }}">
 
-                            {{ ucfirst(
-                                $row->attendance_status
-                            ) }}
+                            {{ ucfirst($row->attendance_status) }}
 
                         </span>
 
                     </td>
 
+                    @if($showExportFields)
 
-                    <td>
+                        <td>
 
-                        {{ ucfirst(
-                            $row->enrollment_status
-                        ) }}
+                            {{ ucfirst($row->enrollment_status) }}
 
-                    </td>
+                        </td>
 
+                        <td>
 
-                    <td>
+                            {{ $row->finalized_by_name }}
 
-                        {{ $row->finalized_by_name }}
+                            <div class="muted">
 
-                        <div class="muted">
+                                {{ \Carbon\Carbon::parse(
+                                    $row->finalized_at,
+                                    config('app.timezone')
+                                )->timezone(
+                                    'Asia/Colombo'
+                                )->format('Y-m-d H:i') }}
 
-                            {{ \Carbon\Carbon::parse(
-                                $row->finalized_at,
-                                config('app.timezone')
-                            )->timezone(
-                                'Asia/Colombo'
-                            )->format('Y-m-d H:i') }}
+                            </div>
 
-                        </div>
+                        </td>
 
-                    </td>
-
+                    @endif
 
                     <td>
 
@@ -364,7 +312,6 @@
                             'attendance.show',
                             $row->schedule_id
                         ) }}"
-
                            class="btn btn-secondary">
 
                             View Attendance
@@ -379,7 +326,7 @@
 
                 <tr>
 
-                    <td colspan="11"
+                    <td colspan="{{ $showExportFields ? 11 : 7 }}"
                         style="text-align:center;">
 
                         No attendance records match
@@ -396,7 +343,6 @@
     </table>
 
 </div>
-
 
 @include('reports.partials.pagination', [
     'paginator' => $rows

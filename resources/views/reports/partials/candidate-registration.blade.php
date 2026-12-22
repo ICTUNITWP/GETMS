@@ -77,13 +77,7 @@
 
 
 <p class="muted">
-
-    Each row represents one annual candidate
-    registration.
-
-    Course request counts include all requests
-    belonging to that registration.
-
+    Each row represents one annual candidate registration.
 </p>
 
 
@@ -94,31 +88,14 @@
         <thead>
 
             <tr>
-
                 <th>No.</th>
-
                 <th>Candidate Name</th>
-
                 <th>Designation</th>
-
                 <th>Office</th>
-
-                <th>Training Year</th>
-
-                <th>Registration Date</th>
-
-                <th>Requested Courses</th>
-
-                <th>Completed Courses</th>
-
-                <th>Status</th>
-
                 <th>Actions</th>
-
             </tr>
 
         </thead>
-
 
         <tbody>
 
@@ -127,12 +104,8 @@
                 <tr>
 
                     <td>
-
-                        {{ $rows->firstItem()
-                            + $loop->index }}
-
+                        {{ $rows->firstItem() + $loop->index }}
                     </td>
-
 
                     <td>
 
@@ -142,7 +115,6 @@
 
                     </td>
 
-
                     <td>
 
                         {{ $row->designation }}
@@ -150,68 +122,22 @@
                         @if($row->department)
 
                             <div class="muted">
-
                                 {{ $row->department }}
-
                             </div>
 
                         @endif
 
                     </td>
 
-
                     <td>
 
                         {{ $row->office_name }}
 
                         <div class="muted">
-
                             {{ $row->office_code }}
-
                         </div>
 
                     </td>
-
-
-                    <td>{{ $row->year }}</td>
-
-
-                    <td>
-
-                        {{ \Carbon\Carbon::parse(
-                            $row->created_at
-                        )->format('Y-m-d') }}
-
-                    </td>
-
-
-                    <td>
-
-                        {{ $row->requested_count }}
-
-                    </td>
-
-
-                    <td>
-
-                        {{ $row->completed_count }}
-
-                    </td>
-
-
-                    <td>
-
-                        <span class="report-status
-                            {{ $row->status === 'registered'
-                                ? 'report-status-success'
-                                : 'report-status-danger' }}">
-
-                            {{ ucfirst($row->status) }}
-
-                        </span>
-
-                    </td>
-
 
                     <td>
 
@@ -219,8 +145,7 @@
                             'applications.show',
                             $row->id
                         ) }}"
-
-                           class="btn btn-secondary">
+                        class="btn btn-secondary">
 
                             View Details
 
@@ -234,7 +159,7 @@
 
                 <tr>
 
-                    <td colspan="10"
+                    <td colspan="5"
                         style="text-align:center;">
 
                         No candidate registrations

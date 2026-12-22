@@ -197,6 +197,10 @@
 
 {{-- Office-wise Training Table --}}
 
+@php
+    $showExportFields = $isPdf ?? false;
+@endphp
+
 <div class="table-wrapper">
 
     <table>
@@ -211,15 +215,23 @@
 
                 <th>Registered</th>
 
-                <th>Unique Candidates</th>
+                @if($showExportFields)
+
+                    <th>Unique Candidates</th>
+
+                @endif
 
                 <th>Course Requests</th>
 
-                <th>Enrollment Attempts</th>
+                @if($showExportFields)
 
-                <th>Completed</th>
+                    <th>Enrollment Attempts</th>
 
-                <th>Attendance</th>
+                    <th>Completed</th>
+
+                    <th>Attendance</th>
+
+                @endif
 
                 <th>Attendance Rate</th>
 
@@ -229,63 +241,46 @@
 
         </thead>
 
-
         <tbody>
 
             @forelse($rows as $row)
 
                 @php
 
-                    $officeRate =
-                        getmsStatisticsAttendanceRate(
-
-                            $row->present_count,
-
-                            $row->attendance_records
-
-                        );
+                    $officeRate = getmsStatisticsAttendanceRate(
+                        $row->present_count,
+                        $row->attendance_records
+                    );
 
                     $detailsFilters = array_filter([
-
                         'year' => $filters['year'],
-
                         'course' => $filters['course'],
-
                         'office' => $row->office_id,
-
                     ], fn ($value) => $value !== null);
 
                 @endphp
-
 
                 <tr>
 
                     <td>
 
-                        {{ $rows->firstItem()
-                            + $loop->index }}
+                        {{ $rows->firstItem() + $loop->index }}
 
                     </td>
-
 
                     <td>
 
                         <strong>
-
                             {{ $row->office_name }}
-
                         </strong>
 
                         <div class="muted">
-
                             {{ $row->office_code }}
-
                         </div>
 
                         @if(!$row->office_active)
 
-                            <span class="report-status
-                                report-status-warning">
+                            <span class="report-status report-status-warning">
 
                                 Inactive Office
 
@@ -295,16 +290,13 @@
 
                     </td>
 
-
                     <td>
 
                         {{ number_format(
                             $row->registered_count
                         ) }}
 
-                        @if(
-                            $row->cancelled_registrations > 0
-                        )
+                        @if($row->cancelled_registrations > 0)
 
                             <div class="muted">
 
@@ -318,15 +310,17 @@
 
                     </td>
 
+                    @if($showExportFields)
 
-                    <td>
+                        <td>
 
-                        {{ number_format(
-                            $row->unique_candidates
-                        ) }}
+                            {{ number_format(
+                                $row->unique_candidates
+                            ) }}
 
-                    </td>
+                        </td>
 
+                    @endif
 
                     <td>
 
@@ -335,10 +329,9 @@
                         ) }}
 
                         <details style="margin-top:8px;"
-                                @if($isPdf ?? false) open @endif>
+                                 @if($showExportFields) open @endif>
 
-                            <summary
-                                class="report-history-toggle">
+                            <summary class="report-history-toggle">
 
                                 View Breakdown
 
@@ -384,121 +377,119 @@
 
                     </td>
 
+                    @if($showExportFields)
 
-                    <td>
+                        <td>
 
-                        {{ number_format(
-                            $row->total_enrollments
-                        ) }}
+                            {{ number_format(
+                                $row->total_enrollments
+                            ) }}
 
-                        <details style="margin-top:8px;"
-                                @if($isPdf ?? false) open @endif>
+                            <details style="margin-top:8px;" open>
 
-                            <summary
-                                class="report-history-toggle">
+                                <summary class="report-history-toggle">
 
-                                View Outcomes
+                                    View Outcomes
 
-                            </summary>
+                                </summary>
 
-                            <div class="report-history-item">
+                                <div class="report-history-item">
 
-                                <div>
+                                    <div>
 
-                                    Enrolled:
+                                        Enrolled:
 
-                                    {{ $row->enrolled_count }}
+                                        {{ $row->enrolled_count }}
+
+                                    </div>
+
+                                    <div>
+
+                                        Completed:
+
+                                        {{ $row->completed_count }}
+
+                                    </div>
+
+                                    <div>
+
+                                        Absent:
+
+                                        {{ $row->absent_enrollment_count }}
+
+                                    </div>
+
+                                    <div>
+
+                                        Pool:
+
+                                        {{ $row->pool_count }}
+
+                                    </div>
+
+                                    <div>
+
+                                        Cancelled:
+
+                                        {{ $row->cancelled_count }}
+
+                                    </div>
 
                                 </div>
 
-                                <div>
+                            </details>
 
-                                    Completed:
+                        </td>
 
-                                    {{ $row->completed_count }}
+                        <td>
 
-                                </div>
+                            <strong style="color:#15803D;">
 
-                                <div>
+                                {{ number_format(
+                                    $row->completed_count
+                                ) }}
 
-                                    Absent:
+                            </strong>
 
-                                    {{ $row->absent_enrollment_count }}
+                            <div class="muted">
 
-                                </div>
+                                Unique candidates:
 
-                                <div>
-
-                                    Pool:
-
-                                    {{ $row->pool_count }}
-
-                                </div>
-
-                                <div>
-
-                                    Cancelled:
-
-                                    {{ $row->cancelled_count }}
-
-                                </div>
+                                {{ $row->completed_candidates }}
 
                             </div>
 
-                        </details>
+                        </td>
 
-                    </td>
+                        <td>
 
+                            <div style="color:#15803D;">
 
-                    <td>
+                                Present:
 
-                        <strong style="color:#15803D;">
+                                {{ $row->present_count }}
 
-                            {{ number_format(
-                                $row->completed_count
-                            ) }}
+                            </div>
 
-                        </strong>
+                            <div style="color:#DC2626;">
 
-                        <div class="muted">
+                                Absent:
 
-                            Unique candidates:
+                                {{ $row->absent_attendance_count }}
 
-                            {{ $row->completed_candidates }}
+                            </div>
 
-                        </div>
+                            <div class="muted">
 
-                    </td>
+                                Total:
 
+                                {{ $row->attendance_records }}
 
-                    <td>
+                            </div>
 
-                        <div style="color:#15803D;">
+                        </td>
 
-                            Present:
-
-                            {{ $row->present_count }}
-
-                        </div>
-
-                        <div style="color:#DC2626;">
-
-                            Absent:
-
-                            {{ $row->absent_attendance_count }}
-
-                        </div>
-
-                        <div class="muted">
-
-                            Total:
-
-                            {{ $row->attendance_records }}
-
-                        </div>
-
-                    </td>
-
+                    @endif
 
                     <td>
 
@@ -525,15 +516,12 @@
                         @else
 
                             <span class="muted">
-
                                 N/A
-
                             </span>
 
                         @endif
 
                     </td>
-
 
                     <td>
 
@@ -549,13 +537,11 @@
                                     ]
                                 )
                             ) }}"
-
                                class="btn btn-secondary">
 
                                 Candidates
 
                             </a>
-
 
                             <a href="{{ route(
                                 'reports.index',
@@ -567,13 +553,11 @@
                                     ]
                                 )
                             ) }}"
-
                                class="btn btn-secondary">
 
                                 Enrollments
 
                             </a>
-
 
                             <a href="{{ route(
                                 'reports.index',
@@ -585,7 +569,6 @@
                                     ]
                                 )
                             ) }}"
-
                                class="btn btn-secondary">
 
                                 Attendance
@@ -602,7 +585,7 @@
 
                 <tr>
 
-                    <td colspan="10"
+                    <td colspan="{{ $showExportFields ? 10 : 6 }}"
                         style="text-align:center;">
 
                         No office records match
@@ -619,7 +602,6 @@
     </table>
 
 </div>
-
 
 @include('reports.partials.pagination', [
     'paginator' => $rows
