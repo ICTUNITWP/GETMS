@@ -992,7 +992,7 @@
     <div class="report-workspace-header">
 
         <a href="{{ route('reports.index') }}"
-           class="btn btn-secondary">
+        class="btn btn-secondary btn-back">
 
             &larr; Back to Reports
 

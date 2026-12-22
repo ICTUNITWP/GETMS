@@ -6,9 +6,9 @@
 @section('content')
 
 <a href="{{ route('costs.show', $schedule->id) }}"
-   class="btn btn-secondary">
+   class="btn btn-secondary btn-back">
 
-    Back to Cost Details
+    &larr; Back to Cost Details
 
 </a>
 

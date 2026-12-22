@@ -2346,3 +2346,40 @@ input.actual-cost-input {
     -moz-appearance: textfield;
     appearance: textfield;
 }
+
+/* ========================================
+   GLOBAL BACK BUTTON DESIGN
+======================================== */
+
+main a.btn-back {
+    display: inline-block;
+    background: #E7F5F4;
+    color: #0F4C5C;
+    border: 1px solid #087E8B;
+    border-radius: 8px;
+    padding: 12px 18px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease;
+}
+
+main a.btn-back:hover {
+    background: #0F4C5C;
+    color: #FFFFFF;
+    border-color: #0F4C5C;
+    filter: none;
+}
+
+main a.btn-back:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(22, 166, 160, 0.28);
+}

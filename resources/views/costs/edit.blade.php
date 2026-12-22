@@ -40,9 +40,9 @@
 </style>
 
 <a href="{{ route('costs.show', $schedule->id) }}"
-   class="btn-secondary">
+   class="btn btn-secondary btn-back">
 
-    Back to Cost Details
+    &larr; Back to Cost Details
 
 </a>
 

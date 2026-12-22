@@ -71,9 +71,9 @@
         </a>
 
         <a href="{{ url('/') }}"
-           class="btn btn-secondary">
+        class="btn btn-secondary btn-back">
 
-            Back to Dashboard
+            &larr; Back to Dashboard
 
         </a>
 

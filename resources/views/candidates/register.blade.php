@@ -496,9 +496,9 @@
 
 
             <a href="{{ route('oc.dashboard') }}"
-               class="registration-cancel">
+            class="btn btn-secondary btn-back">
 
-                Back to Dashboard
+                &larr; Back to Dashboard
 
             </a>
 

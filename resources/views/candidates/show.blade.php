@@ -19,7 +19,7 @@
     </div>
 
     <a href="{{ route('candidates.list') }}"
-       class="btn-secondary">
+    class="btn btn-secondary btn-back">
 
         &larr; Back to Candidate List
 

@@ -73,9 +73,9 @@
 </style>
 
 <a href="{{ route('applications.index') }}"
-   class="btn btn-secondary">
+   class="btn btn-secondary btn-back">
 
-    Back to Applications
+    &larr; Back to Applications
 
 </a>
 

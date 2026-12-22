@@ -106,10 +106,10 @@
 
 @else
 
-    <a class="btn btn-secondary"
-       href="{{ route('enrollment.index') }}">
+    <a class="btn btn-secondary btn-back"
+    href="{{ route('enrollment.index') }}">
 
-        Back to Enrollment List
+        &larr; Back to Enrollment List
 
     </a>
 
@@ -442,13 +442,13 @@
 
                                 @endif
 
-                                <a href="{{ route(
-                                    'attendance.show',
-                                    $activeEnrollment->course_schedule_id
-                                ) }}"
-                                class="btn">
+                                <a class="btn btn-secondary btn-back"
+                                href="{{ route('schedules.workspace', [
+                                    'id' => $workspaceSchedule->id,
+                                    'tab' => 'enrollment'
+                                ]) }}">
 
-                                    View Schedule Attendance
+                                    &larr; Back to Schedule Enrollment
 
                                 </a>
 

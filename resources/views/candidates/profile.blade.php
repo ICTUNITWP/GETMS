@@ -19,9 +19,9 @@
     </div>
 
     <a href="{{ route('oc.dashboard') }}"
-       class="btn-secondary">
+    class="btn btn-secondary btn-back">
 
-        Back to Dashboard
+        &larr; Back to Dashboard
 
     </a>
 

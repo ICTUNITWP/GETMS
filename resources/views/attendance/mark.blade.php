@@ -99,9 +99,9 @@
 
 
 <a href="{{ route('attendance.show', $schedule->id) }}"
-   class="btn btn-secondary">
+   class="btn btn-secondary btn-back">
 
-    Back to Schedule Attendance
+    &larr; Back to Schedule Attendance
 
 </a>
 

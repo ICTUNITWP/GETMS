@@ -102,9 +102,9 @@
 
 
 <a href="{{ route('schedules.workspace', $schedule->id) }}"
-   class="btn btn-secondary">
+   class="btn btn-secondary btn-back">
 
-    Back to Schedule Overview
+    &larr; Back to Schedule Overview
 
 </a>
 

@@ -292,9 +292,10 @@
                     'offering' => $schedule->course_offering_id
                         ?? request()->query('offering')
                 ])
-            ) }}" class="btn btn-secondary">
+            ) }}"
+            class="btn btn-secondary btn-back">
 
-                Back
+                &larr; Back to Course Schedules
 
             </a>
 
