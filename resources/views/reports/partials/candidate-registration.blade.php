@@ -1,12 +1,8 @@
-
 @php
-
     $summary = $reportData['summary'];
-
     $rows = $reportData['rows'];
-
+    $showExportFields = $isPdf ?? false;
 @endphp
-
 
 <div class="report-summary-grid">
 
@@ -17,13 +13,10 @@
         </span>
 
         <h2>
-            {{ number_format(
-                $summary->total_registrations
-            ) }}
+            {{ number_format($summary->total_registrations) }}
         </h2>
 
     </div>
-
 
     <div class="report-summary-card">
 
@@ -32,13 +25,10 @@
         </span>
 
         <h2>
-            {{ number_format(
-                $summary->unique_candidates
-            ) }}
+            {{ number_format($summary->unique_candidates) }}
         </h2>
 
     </div>
-
 
     <div class="report-summary-card">
 
@@ -47,15 +37,10 @@
         </span>
 
         <h2 style="color:#15803D;">
-
-            {{ number_format(
-                $summary->registered_count
-            ) }}
-
+            {{ number_format($summary->registered_count) }}
         </h2>
 
     </div>
-
 
     <div class="report-summary-card">
 
@@ -64,22 +49,25 @@
         </span>
 
         <h2 style="color:#DC2626;">
-
-            {{ number_format(
-                $summary->cancelled_count
-            ) }}
-
+            {{ number_format($summary->cancelled_count) }}
         </h2>
 
     </div>
 
 </div>
 
-
 <p class="muted">
-    Each row represents one annual candidate registration.
-</p>
 
+    Each row represents one annual candidate registration.
+
+    @if($showExportFields)
+
+        Course request counts include all requests
+        belonging to that registration.
+
+    @endif
+
+</p>
 
 <div class="table-wrapper">
 
@@ -88,11 +76,31 @@
         <thead>
 
             <tr>
+
                 <th>No.</th>
+
                 <th>Candidate Name</th>
+
                 <th>Designation</th>
+
                 <th>Office</th>
+
+                @if($showExportFields)
+
+                    <th>Training Year</th>
+
+                    <th>Registration Date</th>
+
+                    <th>Requested Courses</th>
+
+                    <th>Completed Courses</th>
+
+                    <th>Status</th>
+
+                @endif
+
                 <th>Actions</th>
+
             </tr>
 
         </thead>
@@ -104,7 +112,9 @@
                 <tr>
 
                     <td>
+
                         {{ $rows->firstItem() + $loop->index }}
+
                     </td>
 
                     <td>
@@ -112,6 +122,19 @@
                         <strong>
                             {{ $row->name }}
                         </strong>
+
+                        @if(
+                            !$showExportFields
+                            && $row->status === 'cancelled'
+                        )
+
+                            <div style="color:#DC2626;">
+
+                                Registration Cancelled
+
+                            </div>
+
+                        @endif
 
                     </td>
 
@@ -139,13 +162,56 @@
 
                     </td>
 
+                    @if($showExportFields)
+
+                        <td>
+
+                            {{ $row->year }}
+
+                        </td>
+
+                        <td>
+
+                            {{ \Carbon\Carbon::parse(
+                                $row->created_at
+                            )->format('Y-m-d') }}
+
+                        </td>
+
+                        <td>
+
+                            {{ $row->requested_count }}
+
+                        </td>
+
+                        <td>
+
+                            {{ $row->completed_count }}
+
+                        </td>
+
+                        <td>
+
+                            <span class="report-status
+                                {{ $row->status === 'registered'
+                                    ? 'report-status-success'
+                                    : 'report-status-danger' }}">
+
+                                {{ ucfirst($row->status) }}
+
+                            </span>
+
+                        </td>
+
+                    @endif
+
                     <td>
 
                         <a href="{{ route(
                             'applications.show',
                             $row->id
                         ) }}"
-                        class="btn btn-secondary">
+                           class="btn btn-secondary">
 
                             View Details
 
@@ -159,7 +225,7 @@
 
                 <tr>
 
-                    <td colspan="5"
+                    <td colspan="{{ $showExportFields ? 10 : 5 }}"
                         style="text-align:center;">
 
                         No candidate registrations
@@ -176,7 +242,6 @@
     </table>
 
 </div>
-
 
 @include('reports.partials.pagination', [
     'paginator' => $rows

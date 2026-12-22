@@ -1,7 +1,12 @@
 
 @extends('scheduling.layout')
 
-@section('title', 'Reports Management')
+@section(
+    'title',
+    $selectedReport === null
+        ? 'Reports Management'
+        : $report['title']
+)
 
 @section('content')
 
@@ -73,15 +78,25 @@
     }
 
     .report-grid {
-
         display: grid;
-
-        grid-template-columns:
-            repeat(auto-fit, minmax(240px, 1fr));
-
-        gap: 18px;
-
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
         margin-top: 20px;
+    }
+
+    @media (max-width: 1100px) {
+
+        .report-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+    }
+
+    @media (max-width: 700px) {
+
+        .report-grid {
+            grid-template-columns: 1fr;
+        }
 
     }
 
@@ -886,117 +901,81 @@
 
     }
 
+    .report-workspace-header {
+        margin-bottom: 24px;
+    }
+
+    .report-workspace-header h1 {
+        color: #0F4C5C;
+        margin-top: 20px;
+        margin-bottom: 8px;
+    }
+
+    .report-workspace-header p {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+
+    .report-type-card {
+        min-height: 180px;
+        border-top: 4px solid #087E8B;
+    }
+
+    .report-type-card .btn {
+        margin-top: auto;
+        text-align: center;
+    }
+
 </style>
 
+@if($selectedReport === null)
 
-{{-- Page Header --}}
+    {{-- Reports Selection Dashboard --}}
 
-<div class="report-page-header">
+    <div class="report-page-header">
 
-    <h1>Reports Management</h1>
+        <h1>Reports Management</h1>
 
-    <p class="muted">
-
-        Generate, review and export training management reports.
-
-    </p>
-
-</div>
-
-
-{{-- Report Type Selection --}}
-
-<div class="card">
-
-    <div class="report-section-header">
-
-        <div>
-
-            <h2>Available Report Types</h2>
-
-            <p class="muted">
-
-                Select a report to configure its filters.
-
-            </p>
-
-        </div>
-
-        <span class="report-filter-count">
-
-            {{ count($reportTypes) }} Report Types
-
-        </span>
+        <p class="muted">
+            Select a report to view, filter and export its details.
+        </p>
 
     </div>
-
 
     <div class="report-grid">
 
         @foreach($reportTypes as $key => $item)
 
-            <div class="report-type-card
-                {{ $selectedReport === $key
-                    ? 'selected'
-                    : '' }}">
+            <div class="report-type-card">
 
-                <div class="report-type-number">
+                <h3>
+                    {{ $item['title'] }}
+                </h3>
 
-                    {{ str_pad(
-                        $loop->iteration,
-                        2,
-                        '0',
-                        STR_PAD_LEFT
-                    ) }}
+                <p>
+                    {{ $item['description'] }}
+                </p>
 
-                </div>
-
-
-                <h3>{{ $item['title'] }}</h3>
-
-
-                <p>{{ $item['description'] }}</p>
-
-
-                <div class="report-availability">
-
-                    @if($item['available'])
-
-                        Available
-
-                    @else
-
-                        Report generation pending
-                        — Phase {{ $item['phase'] }}
-
-                    @endif
-
-                </div>
-
-
-                @if($selectedReport === $key)
-
-                    <span style="
-                        color:#087E8B;
-                        font-weight:600;
-                        padding:12px 0;
-                    ">
-
-                        Selected Report
-
-                    </span>
-
-                @else
+                @if($item['available'])
 
                     <a href="{{ route('reports.index', [
                         'report' => $key
                     ]) }}"
+                       class="btn btn-primary">
 
-                       class="btn">
-
-                        Select Report
+                        Open Report
 
                     </a>
+
+                @else
+
+                    <button type="button"
+                            class="report-disabled"
+                            disabled>
+
+                        Not Available
+
+                    </button>
 
                 @endif
 
@@ -1006,33 +985,26 @@
 
     </div>
 
-</div>
+@else
 
+    {{-- Individual Report Workspace --}}
 
-{{-- Selected Report --}}
+    <div class="report-workspace-header">
 
-<div class="card">
+        <a href="{{ route('reports.index') }}"
+           class="btn btn-secondary">
 
-    <span class="muted">
+            &larr; Back to Reports
 
-        Selected Report
+        </a>
 
-    </span>
+        <h1>{{ $report['title'] }}</h1>
 
-    <h2 style="color:#0F4C5C;">
+        <p class="muted">
+            {{ $report['description'] }}
+        </p>
 
-        {{ $report['title'] }}
-
-    </h2>
-
-    <p class="muted">
-
-        {{ $report['description'] }}
-
-    </p>
-
-</div>
-
+    </div>
 
 {{-- Shared Filters --}}
 
@@ -1356,5 +1328,7 @@
 
 
 </div>
+
+@endif
 
 @endsection

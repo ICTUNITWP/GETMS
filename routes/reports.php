@@ -3964,12 +3964,34 @@ Route::get('/reports', function (Request $request) {
     ]);
 
 
-    $selectedReport =
+    $selectedReport = $selection['report'] ?? null;
 
-        $selection['report']
 
-        ?? 'candidate-registration';
+    /*
+    |--------------------------------------------------------------------------
+    | Reports Selection Dashboard
+    |--------------------------------------------------------------------------
+    */
 
+    if ($selectedReport === null) {
+
+        return response()
+            ->view('reports.index', compact(
+                'user',
+                'reportTypes',
+                'selectedReport'
+            ))
+            ->header('Cache-Control', 'no-store')
+            ->header('Referrer-Policy', 'no-referrer');
+
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Individual Report Workspace
+    |--------------------------------------------------------------------------
+    */
 
     $report = $reportTypes[$selectedReport];
 
