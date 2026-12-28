@@ -94,20 +94,20 @@
 
 @if(!empty($workspaceSchedule))
 
-    <a class="btn btn-secondary"
+    <a class="btn btn-secondary btn-back"
        href="{{ route('schedules.workspace', [
            'id' => $workspaceSchedule->id,
            'tab' => 'enrollment'
        ]) }}">
 
-        Back to Schedule Enrollment
+        &larr; Back to Schedule Enrollment
 
     </a>
 
 @else
 
     <a class="btn btn-secondary btn-back"
-    href="{{ route('enrollment.index') }}">
+       href="{{ route('enrollment.index') }}">
 
         &larr; Back to Enrollment List
 
@@ -442,13 +442,13 @@
 
                                 @endif
 
-                                <a class="btn btn-secondary btn-back"
-                                href="{{ route('schedules.workspace', [
-                                    'id' => $workspaceSchedule->id,
-                                    'tab' => 'enrollment'
-                                ]) }}">
+                                <a href="{{ route(
+                                    'attendance.show',
+                                    $activeEnrollment->course_schedule_id
+                                ) }}"
+                                class="btn">
 
-                                    &larr; Back to Schedule Enrollment
+                                    View Schedule Attendance
 
                                 </a>
 
