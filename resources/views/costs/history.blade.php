@@ -5,13 +5,6 @@
 
 @section('content')
 
-<a href="{{ route('costs.show', $schedule->id) }}"
-   class="btn btn-secondary btn-back">
-
-    &larr; Back to Cost Details
-
-</a>
-
 <h1>Cost Change History</h1>
 
 <p class="muted">

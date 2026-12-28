@@ -39,13 +39,6 @@
     }
 </style>
 
-<a href="{{ route('costs.show', $schedule->id) }}"
-   class="btn btn-secondary btn-back">
-
-    &larr; Back to Cost Details
-
-</a>
-
 <h1>Actual Cost Entry</h1>
 
 <div class="card">

@@ -286,19 +286,6 @@
 
         </button>
 
-            <a href="{{ route(
-                'schedules.index',
-                array_filter([
-                    'offering' => $schedule->course_offering_id
-                        ?? request()->query('offering')
-                ])
-            ) }}"
-            class="btn btn-secondary btn-back">
-
-                &larr; Back to Course Schedules
-
-            </a>
-
     </div>
 
 </form>

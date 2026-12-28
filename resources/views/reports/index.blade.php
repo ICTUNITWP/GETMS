@@ -907,7 +907,7 @@
 
     .report-workspace-header h1 {
         color: #0F4C5C;
-        margin-top: 20px;
+        margin-top: 0;
         margin-bottom: 8px;
     }
 
@@ -990,13 +990,6 @@
     {{-- Individual Report Workspace --}}
 
     <div class="report-workspace-header">
-
-        <a href="{{ route('reports.index') }}"
-        class="btn btn-secondary btn-back">
-
-            &larr; Back to Reports
-
-        </a>
 
         <h1>{{ $report['title'] }}</h1>
 

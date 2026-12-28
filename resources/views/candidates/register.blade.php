@@ -494,14 +494,6 @@
 
             </button>
 
-
-            <a href="{{ route('oc.dashboard') }}"
-            class="btn btn-secondary btn-back">
-
-                &larr; Back to Dashboard
-
-            </a>
-
         </div>
 
     </div>

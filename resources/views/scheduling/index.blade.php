@@ -69,14 +69,7 @@
             Clear Filters
 
         </a>
-
-        <a href="{{ url('/') }}"
-        class="btn btn-secondary btn-back">
-
-            &larr; Back to Dashboard
-
-        </a>
-
+        
     </div>
 
 @endif

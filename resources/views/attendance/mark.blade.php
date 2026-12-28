@@ -97,14 +97,6 @@
 
 </style>
 
-
-<a href="{{ route('attendance.show', $schedule->id) }}"
-   class="btn btn-secondary btn-back">
-
-    &larr; Back to Schedule Attendance
-
-</a>
-
 <h1>Mark Daily Attendance</h1>
 
 

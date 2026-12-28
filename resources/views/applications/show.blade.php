@@ -72,13 +72,6 @@
 
 </style>
 
-<a href="{{ route('applications.index') }}"
-   class="btn btn-secondary btn-back">
-
-    &larr; Back to Applications
-
-</a>
-
 <h1>Candidate Details</h1>
 
 @if(

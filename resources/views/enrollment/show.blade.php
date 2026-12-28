@@ -92,29 +92,6 @@
 
 </style>
 
-@if(!empty($workspaceSchedule))
-
-    <a class="btn btn-secondary btn-back"
-       href="{{ route('schedules.workspace', [
-           'id' => $workspaceSchedule->id,
-           'tab' => 'enrollment'
-       ]) }}">
-
-        &larr; Back to Schedule Enrollment
-
-    </a>
-
-@else
-
-    <a class="btn btn-secondary btn-back"
-       href="{{ route('enrollment.index') }}">
-
-        &larr; Back to Enrollment List
-
-    </a>
-
-@endif
-
 <h1>Manage Candidate Enrollment</h1>
 
 <div class="card">
