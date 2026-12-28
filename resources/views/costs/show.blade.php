@@ -752,28 +752,16 @@
     @endif
 
 
-    @unless($finalization)
+    @if($canEnterActualCosts)
 
-        <button type="button"
-                class="cost-action-disabled"
-                disabled>
+        <a href="{{ route('costs.edit', $schedule->id) }}"
+        class="btn btn-primary">
 
             Enter / Update Actual Costs
 
-        </button>
+        </a>
 
-        @if($canEnterActualCosts)
-
-            <p class="muted">
-
-                Actual cost entry will become
-                available in Phase 06.3.
-
-            </p>
-
-        @endif
-
-    @endunless
+    @endif
 
 </div>
 
