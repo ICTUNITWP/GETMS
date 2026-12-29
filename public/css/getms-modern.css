@@ -2346,3 +2346,116 @@ input.actual-cost-input {
     -moz-appearance: textfield;
     appearance: textfield;
 }
+
+/* ========================================
+   COURSE SCHEDULE ACTIONS
+======================================== */
+
+.schedule-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.schedule-actions > .btn,
+.schedule-cancel-toggle,
+.schedule-locked-badge,
+.schedule-cancelled-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    box-sizing: border-box;
+    white-space: nowrap;
+    margin: 0;
+}
+
+/* Cancellation button */
+
+.schedule-cancel-details {
+    margin: 0;
+}
+
+.schedule-cancel-toggle {
+    background: #FFFFFF;
+    color: #B91C1C;
+    border: 1px solid #B91C1C;
+    cursor: pointer;
+    list-style: none;
+    transition: background 0.2s ease,
+                color 0.2s ease;
+}
+
+.schedule-cancel-toggle::-webkit-details-marker {
+    display: none;
+}
+
+.schedule-cancel-toggle::marker {
+    content: "";
+}
+
+.schedule-cancel-toggle:hover,
+.schedule-cancel-details[open] .schedule-cancel-toggle {
+    background: #FEE2E2;
+    color: #991B1B;
+}
+
+.schedule-cancel-toggle:focus-visible {
+    outline: 2px solid #B91C1C;
+    outline-offset: 2px;
+}
+
+/* Expand cancellation form */
+
+.schedule-cancel-details[open] {
+    flex-basis: 100%;
+}
+
+.schedule-cancel-form {
+    margin-top: 12px;
+    padding: 16px;
+    border: 1px solid #FECACA;
+    border-radius: 8px;
+    background: #FFF7F7;
+}
+
+.schedule-cancel-form label {
+    color: #991B1B;
+    font-weight: 600;
+}
+
+.schedule-cancel-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 12px;
+    resize: vertical;
+}
+
+/* Locked status */
+
+.schedule-locked-badge {
+    background: #E7F5F4;
+    color: #0F4C5C;
+    border: 1px solid transparent;
+    cursor: default;
+}
+
+/* Cancelled status */
+
+.schedule-cancelled-badge {
+    background: #FEE2E2;
+    color: #991B1B;
+    border: 1px solid transparent;
+}
+
+.schedule-cancellation-reason {
+    flex-basis: 100%;
+    margin: 4px 0 0;
+    color: #991B1B;
+    overflow-wrap: anywhere;
+}

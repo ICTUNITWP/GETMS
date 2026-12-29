@@ -69,7 +69,7 @@
             Clear Filters
 
         </a>
-        
+
     </div>
 
 @endif
@@ -180,77 +180,72 @@
                         </td>
 
                         <td>
+                            <div class="schedule-actions">
 
-                            <a href="{{ route('schedules.workspace', $schedule->id) }}"
-                            class="btn"
-                            style="margin-bottom:8px;">
-
-                                Open Schedule
-
-                            </a>
-
-                            @if(
-                                $schedule->status === 'scheduled' &&
-                                \App\Support\ScheduleTiming::beforeStart($schedule->id) &&
-                                !$schedule->finalization_id
-                            )
-
-                                <a href="{{ route(
-                                    'schedules.edit',
-                                    $schedule->id
-                                ) }}"
-                                   class="btn">
-
-                                    Edit
-
+                                <a href="{{ route('schedules.workspace', $schedule->id) }}"
+                                class="btn">
+                                    Open Schedule
                                 </a>
 
-                                <details style="margin-top:10px">
+                                @if(
+                                    $schedule->status === 'scheduled' &&
+                                    \App\Support\ScheduleTiming::beforeStart($schedule->id) &&
+                                    !$schedule->finalization_id
+                                )
 
-                                    <summary>
-                                        Cancel Schedule
-                                    </summary>
+                                    <a href="{{ route('schedules.edit', $schedule->id) }}"
+                                    class="btn btn-secondary">
+                                        Edit
+                                    </a>
 
-                                    <form method="POST"
-                                          action="{{ route(
-                                              'schedules.cancel',
-                                              $schedule->id
-                                          ) }}"
-                                          onsubmit="return confirm('Are you sure you want to cancel this schedule?');">
+                                    <details class="schedule-cancel-details">
 
-                                        @csrf
+                                        <summary class="schedule-cancel-toggle">
+                                            Cancel Schedule
+                                        </summary>
 
-                                        <br>
+                                        <form method="POST"
+                                            class="schedule-cancel-form"
+                                            action="{{ route('schedules.cancel', $schedule->id) }}"
+                                            onsubmit="return confirm('Are you sure you want to cancel this schedule?');">
 
-                                        <textarea name="reason"
-                                                  placeholder="Cancellation reason"
-                                                  required></textarea>
+                                            @csrf
 
-                                        <br><br>
+                                            <label>Cancellation Reason</label>
 
-                                        <button type="submit"
-                                                class="btn-danger">
+                                            <textarea name="reason"
+                                                    aria-label="Cancellation reason"
+                                                    placeholder="Enter cancellation reason"
+                                                    required></textarea>
 
-                                            Confirm Cancellation
+                                            <button type="submit"
+                                                    class="btn-danger">
+                                                Confirm Cancellation
+                                            </button>
 
-                                        </button>
+                                        </form>
 
-                                    </form>
+                                    </details>
 
-                                </details>
+                                @elseif($schedule->status === 'cancelled')
 
-                            @elseif($schedule->status === 'cancelled')
+                                    <span class="schedule-cancelled-badge">
+                                        Cancelled
+                                    </span>
 
-                                <p>
-                                    {{ $schedule->cancellation_reason }}
-                                </p>
+                                    <p class="schedule-cancellation-reason">
+                                        {{ $schedule->cancellation_reason }}
+                                    </p>
 
-                            @else
+                                @else
 
-                                Locked
+                                    <span class="schedule-locked-badge">
+                                        Locked
+                                    </span>
 
-                            @endif
+                                @endif
 
+                            </div>
                         </td>
 
                     </tr>
