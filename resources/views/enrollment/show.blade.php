@@ -335,7 +335,7 @@
 
                                         <option value="pool"
                                             @disabled(
-                                                getmsHasPendingAttendance(
+                                                getmsHasFinalizedAttendance(
                                                     $activeEnrollment->course_schedule_id
                                                 )
                                             )>
@@ -396,16 +396,15 @@
                                 </p>
 
                                 @if(
-                                    getmsHasPendingAttendance(
+                                    getmsHasFinalizedAttendance(
                                         $activeEnrollment->course_schedule_id
                                     )
                                 )
 
                                     <p style="color:#92400E;">
 
-                                        Pending attendance must be finalized
-                                        before this candidate can be moved
-                                        to Pool.
+                                        Attendance has been finalized.
+                                        This candidate cannot be moved to Pool.
 
                                     </p>
 

@@ -647,29 +647,26 @@ Route::post('/course-enrollment/{id}/enroll', function (
 |--------------------------------------------------------------------------
 */
 
-function getmsHasPendingAttendance($scheduleId): bool
-{
-    $today = now('Asia/Colombo')->toDateString();
+function getmsHasFinalizedAttendance(
+    $scheduleId,
+    bool $lock = false
+): bool {
 
-    return DB::table('course_schedule_days as d')
-        ->where(
-            'd.course_schedule_id',
-            $scheduleId
+    $query = DB::table('attendance_sessions as ats')
+        ->join(
+            'course_schedule_days as d',
+            'd.id',
+            '=',
+            'ats.course_schedule_day_id'
         )
-        ->whereRaw(
-            'TIMESTAMP(d.training_date, d.start_time) <= ?',
-            [now('Asia/Colombo')->toDateTimeString()]
-        )
-        ->whereNotExists(function ($q) {
+        ->where('d.course_schedule_id', $scheduleId)
+        ->select('ats.id');
 
-            $q->selectRaw('1')
-                ->from('attendance_sessions as ats')
-                ->whereColumn(
-                    'ats.course_schedule_day_id',
-                    'd.id'
-                );
-        })
-        ->exists();
+    if ($lock) {
+        return $query->lockForUpdate()->first() !== null;
+    }
+
+    return $query->exists();
 }
 
 /*
@@ -929,14 +926,15 @@ Route::post(
                 ->find($registration->training_year_id);
 
             /*
-            * Protect pending daily attendance.
+            * Prevent moving candidates to Pool
+            * after attendance finalization.
             */
 
-            if (getmsHasPendingAttendance($schedule->id)) {
+            if (getmsHasFinalizedAttendance($schedule->id, true)) {
 
                 throw ValidationException::withMessages([
                     'action' =>
-                        'Finalize all due attendance days before moving this candidate to Pool.'
+                        'Cannot move this candidate to Pool because attendance has already been finalized.'
                 ]);
             }
 

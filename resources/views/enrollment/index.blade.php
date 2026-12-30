@@ -46,7 +46,7 @@
 
 </style>
 
-<h1>Candidate Enrollment / Pool</h1>
+<h1>Enrollment Queue</h1>
 
 <nav class="workspace-tabs"
      aria-label="Candidate navigation">
@@ -60,7 +60,7 @@
     <a href="{{ route('enrollment.index') }}"
        class="active">
 
-        Candidate Enrollment / Pool
+        Enrollment Queue
 
     </a>
 

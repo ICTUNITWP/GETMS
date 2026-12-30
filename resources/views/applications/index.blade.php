@@ -77,7 +77,7 @@
 
     <a href="{{ route('enrollment.index') }}">
 
-        Candidate Enrollment / Pool
+        Enrollment Queue
 
     </a>
 
