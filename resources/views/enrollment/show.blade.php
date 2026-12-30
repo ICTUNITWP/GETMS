@@ -346,14 +346,6 @@
 
                                     @endif
 
-                                    @if($beforeStart && $canEnroll)
-
-                                        <option value="correction">
-                                            Correct Enrollment
-                                        </option>
-
-                                    @endif
-
                                 </select>
 
                             </div>
@@ -453,11 +445,6 @@
                                 <li>
                                     Absent candidates cannot re-enroll
                                     for this course during the same year.
-                                </li>
-
-                                <li>
-                                    Enrollment corrections are allowed
-                                    only before the course starts.
                                 </li>
 
                             </ul>

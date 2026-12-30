@@ -853,8 +853,8 @@ Route::post(
             'enrollment_id' =>
                 'required|integer|exists:course_enrollments,id',
 
-            'action' =>
-                'required|in:pool,correction',
+        'action' =>
+            'required|in:pool',
 
             'reason' =>
                 'required|string|max:2000',
@@ -925,8 +925,6 @@ Route::post(
                 'Schedule is not active.'
             );
 
-            $today = now('Asia/Colombo')->toDateString();
-
             $trainingYear = DB::table('training_years')
                 ->find($registration->training_year_id);
 
@@ -934,10 +932,7 @@ Route::post(
             * Protect pending daily attendance.
             */
 
-            if (
-                $data['action'] === 'pool' &&
-                getmsHasPendingAttendance($schedule->id)
-            ) {
+            if (getmsHasPendingAttendance($schedule->id)) {
 
                 throw ValidationException::withMessages([
                     'action' =>
@@ -946,70 +941,33 @@ Route::post(
             }
 
             /*
-             * Pool and correction must remain within
-             * the candidate's eligible training year.
-             */
+            * Ensure the training year remains eligible.
+            */
 
-            if (in_array(
-                $data['action'],
-                ['pool', 'correction'],
-                true
-            )) {
+            if (
+                !$trainingYear ||
+                $trainingYear->year < now('Asia/Colombo')->year
+            ) {
 
-                if (
-                    !$trainingYear ||
-                    $trainingYear->year < now('Asia/Colombo')->year
-                ) {
-
-                    throw ValidationException::withMessages([
-                        'action' =>
-                            'The training year has expired.'
-                    ]);
-                }
+                throw ValidationException::withMessages([
+                    'action' => 'The training year has expired.'
+                ]);
             }
 
             /*
-             * Enrollment correction is allowed only
-             * before the original course starts.
-             */
-
-            if ($data['action'] === 'correction') {
-
-                if (!ScheduleTiming::beforeStart($schedule->id)) {
-
-                    throw ValidationException::withMessages([
-                        'action' =>
-                            'Enrollment cannot be corrected after the course starts.'
-                    ]);
-                }
-            }
-
-            $newStatus = 'pool';
-
-            $reason = $data['action'] === 'correction'
-                ? 'Enrollment correction: ' . $data['reason']
-                : $data['reason'];
+            * Move candidate to Pool.
+            */
 
             getmsChangeEnrollmentStatus(
                 $enrollment,
-                $newStatus,
-                $reason,
+                'pool',
+                $data['reason'],
                 $user
             );
 
-        }, 3);
+            }, 3);
 
-        $message = match ($data['action']) {
-
-            'pool' =>
-                'Candidate moved to Pool successfully.',
-
-            'absent' =>
-                'Candidate marked as Absent successfully.',
-
-            'correction' =>
-                'Previous enrollment released. Select a new schedule to complete the correction.',
-        };
+            $message = 'Candidate moved to Pool successfully.';
 
         return redirect()
             ->route('enrollment.show', $id)

@@ -507,18 +507,4 @@
 
 </div>
 
-<div class="information-box">
-
-    <strong>Confidentiality Notice</strong>
-
-    <p>
-
-        Downloaded reports are for authorized official use only.
-
-        Report export activities are recorded in the system audit log.
-
-    </p>
-
-</div>
-
 @endsection

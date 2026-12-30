@@ -163,10 +163,6 @@
 
                     <th>Candidate Name</th>
 
-                    <th>NIC</th>
-
-                    <th>Designation</th>
-
                     <th>Department</th>
 
                     <th>Year</th>
@@ -196,18 +192,6 @@
                         <td>
 
                             {{ $candidate->name }}
-
-                        </td>
-
-                        <td style="white-space: nowrap;">
-
-                            {{ $candidate->masked_nic }}
-
-                        </td>
-
-                        <td>
-
-                            {{ $candidate->designation }}
 
                         </td>
 
@@ -261,7 +245,7 @@
 
                     <tr>
 
-                        <td colspan="9"
+                        <td colspan="7"
                             class="empty-state">
 
                             No registered candidates found.
