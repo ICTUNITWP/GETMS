@@ -37,27 +37,69 @@
                     </section>
                     <section>
                         <h2>Records</h2>
-                        <table>@foreach($rows as $row)@if($loop->first)
-                            <tr>@foreach((array)$row as $f=>$v)
-                                <th>{{ $f }}</th>
-                                @endforeach
-                                <th>Action</th>
-                            </tr>@endif<tr>
-                                @foreach((array)$row as $v)
-                                <td>{{ $v }}</td>
-                                @endforeach
-                                <td>
-                                    @if(isset($row->active))
-                                    <form method="POST" action="/manage/{{ $key }}/{{ $row->id }}/toggle">
-                                        @csrf
-                                        <button>
-                                            {{ $row->active?'Deactivate':'Activate' }}
-                                        </button>
-                                    </form>
-                                    @endif
-                                </td>
-                            </tr>
+                        <table>
+
+                            @foreach($rows as $row)
+
+                                @if($loop->first)
+
+                                    <tr>
+
+                                        @foreach((array) $row as $f => $v)
+
+                                            @continue(
+                                                $key === 'coordinators' &&
+                                                in_array($f, ['office_id', 'active'], true)
+                                            )
+
+                                            <th>
+                                                {{ ucwords(str_replace('_', ' ', $f)) }}
+                                            </th>
+
+                                        @endforeach
+
+                                        <th>Action</th>
+
+                                    </tr>
+
+                                @endif
+
+                                <tr>
+
+                                    @foreach((array) $row as $f => $v)
+
+                                        @continue(
+                                            $key === 'coordinators' &&
+                                            in_array($f, ['office_id', 'active'], true)
+                                        )
+
+                                        <td>{{ $v ?? '—' }}</td>
+
+                                    @endforeach
+
+                                    <td>
+
+                                        @if(isset($row->active))
+
+                                            <form method="POST"
+                                                action="/manage/{{ $key }}/{{ $row->id }}/toggle">
+
+                                                @csrf
+
+                                                <button type="submit">
+                                                    {{ $row->active ? 'Deactivate' : 'Activate' }}
+                                                </button>
+
+                                            </form>
+
+                                        @endif
+
+                                    </td>
+
+                                </tr>
+
                             @endforeach
+
                         </table>
                         {{ $rows->links() }}
                     </section>

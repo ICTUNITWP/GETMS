@@ -90,6 +90,119 @@
 
     }
 
+    /* Training Schedule Selection */
+
+    .schedule-picker {
+        border: 0;
+        padding: 0;
+        margin: 0;
+        min-width: 0;
+    }
+
+    .schedule-picker legend {
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 12px;
+        color: #0F4C5C;
+    }
+
+    label.schedule-option {
+        position: relative;
+        display: block;
+        margin-bottom: 10px;
+        cursor: pointer;
+    }
+
+    .schedule-option input[type="radio"] {
+        position: absolute;
+        left: 16px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 18px;
+        height: 18px;
+        padding: 0;
+        margin: 0;
+        accent-color: #087E8B;
+        box-shadow: none;
+        cursor: pointer;
+    }
+
+    .schedule-option-card {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr auto;
+        align-items: center;
+        gap: 20px;
+        padding: 16px 18px 16px 48px;
+        background: #FFFFFF;
+        border: 1px solid #D2E4E4;
+        border-radius: 10px;
+        transition: all 0.2s ease;
+    }
+
+    .schedule-option:hover .schedule-option-card {
+        background: #F2FAFA;
+        border-color: #087E8B;
+    }
+
+    .schedule-option input:checked + .schedule-option-card {
+        background: #E7F5F4;
+        border-color: #087E8B;
+        box-shadow: inset 0 0 0 1px #087E8B;
+    }
+
+    .schedule-option input:focus-visible + .schedule-option-card {
+        outline: 2px solid #087E8B;
+        outline-offset: 3px;
+    }
+
+    .schedule-option-details {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .schedule-option-date {
+        color: #0F4C5C;
+        font-size: 15px;
+        font-weight: 700;
+    }
+
+    .schedule-option-code {
+        color: #527C80;
+        font-size: 12px;
+        font-weight: 400;
+    }
+
+    .schedule-option-venue {
+        color: #0F4C5C;
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    .schedule-option-count {
+        background: #DDF2EF;
+        color: #087E8B;
+        padding: 7px 12px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        text-align: center;
+    }
+
+    @media (max-width: 768px) {
+
+        .schedule-option-card {
+            grid-template-columns: 1fr;
+            gap: 8px;
+        }
+
+        .schedule-option-count {
+            justify-self: start;
+        }
+
+    }
+
 </style>
 
 <h1>Manage Candidate Enrollment</h1>
@@ -488,44 +601,76 @@
                                name="candidate_course_request_id"
                                value="{{ $course->id }}">
 
-                        <div>
+                        <fieldset class="schedule-picker">
 
-                            <label>Available Training Schedules</label>
+                            <legend>Available Training Schedules</legend>
 
-                            <select name="course_schedule_id"
-                                    required>
+                            @foreach($schedules as $schedule)
 
-                                <option value="">
-                                    Select a schedule
-                                </option>
+                                @php
+                                    $startDate = \Carbon\Carbon::parse(
+                                        $schedule->start_date
+                                    );
 
-                                @foreach($schedules as $schedule)
+                                    $endDate = \Carbon\Carbon::parse(
+                                        $schedule->end_date
+                                    );
+                                @endphp
 
-                                    <option value="{{ $schedule->id }}"
-                                        @selected(
+                                <label class="schedule-option">
+
+                                    <input type="radio"
+                                        name="course_schedule_id"
+                                        value="{{ $schedule->id }}"
+                                        required
+                                        @checked(
                                             old(
                                                 'course_schedule_id',
                                                 $workspaceSchedule->id ?? ''
                                             ) == $schedule->id
                                         )>
 
-                                        {{ $schedule->schedule_code }}
-                                        |
-                                        {{ $schedule->start_date }}
-                                        to
-                                        {{ $schedule->end_date }}
-                                        |
-                                        {{ $schedule->venue }}
-                                        |
-                                        {{ $schedule->enrolled_count }} enrolled
+                                    <span class="schedule-option-card">
 
-                                    </option>
+                                        <span class="schedule-option-details">
 
-                                @endforeach
+                                            <strong class="schedule-option-date">
 
-                            </select>
+                                                @if($startDate->isSameDay($endDate))
 
-                        </div>
+                                                    {{ $startDate->format('d F Y') }}
+
+                                                @else
+
+                                                    {{ $startDate->format('d M Y') }}
+                                                    –
+                                                    {{ $endDate->format('d M Y') }}
+
+                                                @endif
+
+                                            </strong>
+
+                                            <span class="schedule-option-code">
+                                                Schedule: {{ $schedule->schedule_code }}
+                                            </span>
+
+                                        </span>
+
+                                        <span class="schedule-option-venue">
+                                            {{ $schedule->venue }}
+                                        </span>
+
+                                        <span class="schedule-option-count">
+                                            {{ $schedule->enrolled_count }} enrolled
+                                        </span>
+
+                                    </span>
+
+                                </label>
+
+                            @endforeach
+
+                        </fieldset>
 
                         <div style="margin-top:15px;">
 

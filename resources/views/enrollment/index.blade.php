@@ -1,7 +1,7 @@
 
 @extends('scheduling.layout')
 
-@section('title', 'Course Enrollment')
+@section('title', 'Enrollment Queue')
 
 @section('content')
 
